@@ -31,6 +31,22 @@ Execute os comandos abaixo a partir da raiz `CRM JBR`. Há um único `package-lo
 
 Para o Render, a **Root Directory deve continuar vazia** (raiz do repositório). O Web Service usa `npm start` e pode processar a fila com `EMBEDDED_WORKER=true`. Login e sessões no Atlas protegem os dados reais. Veja a configuração completa em [Deploy no Render](RENDER.md).
 
+## Diagnósticos com evidências
+
+Em **Relatórios**, cada diagnóstico publicado reúne fato observado, interpretação, incertezas, ação sugerida e trechos selecionados com nome, telefone, IDs, autor e data. A URL guarda a análise e o diagnóstico para abrir o mesmo caso depois. A ficha do lead é vinculada quando existe na base atual; o histórico de evidências permanece acessível mesmo quando a ficha não está disponível.
+
+As análises são preparadas fora do CRM. Não há chamada a modelo de IA, nova coleta do Umbler ou envio de mensagem ao abrir essa tela. O recorte, a data de corte, a seleção dos casos e o método ficam explícitos. A faixa de horário usa a primeira mensagem do contato **no recorte**, não uma primeira aquisição presumida.
+
+O contrato está em `shared/diagnoses.ts`. Para validar um pacote privado contra o `dataset.json` dos relatórios existentes, sem acessar rede ou banco:
+
+```powershell
+npm run diagnoses:publish -- --file local-data/analise.json --source ../exportacao/dataset.json
+```
+
+O comando confere a assinatura SHA-256 da fonte, organização, janela, IDs, texto, data e origem das mensagens. Notas privadas e transcrições de áudio não são aceitas como citações literais. Adicionar `--apply` publica no MongoDB configurado, exigindo `UMBLER_ORGANIZATION_ID` correspondente. A coleção `conversation_diagnoses` mantém um documento por versão: repetir a mesma publicação não duplica; alterações exigem outro ID. Ela guarda apenas os trechos selecionados do relatório e não muda a política de armazenamento do histórico completo. Os pacotes com dados reais devem permanecer em `local-data/`, fora do Git e do bundle público.
+
+As rotas `GET /api/v1/diagnoses` e `GET /api/v1/diagnoses/:id` usam a sessão existente em produção e não expõem publicação pelo navegador. No modo local, `DIAGNOSIS_PREVIEW_FILE` permite visualizar um pacote específico; demo pública ignora essa variável e não apresenta dados privados. A fila de recuperação de leads é uma etapa posterior.
+
 ## Executar localmente
 
 Requer Node.js da linha 22, versão 22.18 ou superior, e acesso ao Atlas. API, interface e worker usam Node; Python/PowerShell permanecem apenas no legado e no assistente OAuth local.
@@ -77,6 +93,7 @@ O objetivo é acompanhar a jornada entre aquisição, contato pelo WhatsApp, ate
 - O telefone recebido pelo WhatsApp será uma das bases de identificação do contato.
 - `Google API Referência.txt` e `API CRM JBR` são referências para o desenvolvimento.
 - A implementação local foi iniciada após autorização posterior do usuário.
+- Pedido de 10/12/2026 para a próxima atualização no Render. Na tela **Relatórios**, incluir o histórico desde 1º de outubro no seletor **Análise disponível** e apresentar todo o seu conteúdo na própria tela. A apresentação deve seguir o padrão visual do CRM JBR, com cores e gráficos que facilitem a leitura e distribuição proporcional à largura disponível.
 - Diretriz de interface: área útil limpa, sem subtítulos explicativos permanentes. Os estudos visuais serão simplificados conforme o plano técnico.
 - Desenvolvimento local primeiro; repositório GitHub e deploy no Render posteriormente, com configuração portável desde a fundação.
 

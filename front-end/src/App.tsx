@@ -13,6 +13,7 @@ import {GoogleAdsMark,MetaMark} from './Presentation';
 import {ChevronDown,ChevronRight} from 'lucide-react';
 import { PaidTraffic } from './PaidTraffic';
 import { FunnelOverview as ConnectedOverview } from './FunnelOverview';
+import { DiagnosisReports } from './DiagnosisReports';
 
 const nav = [
   { to: '/', label: 'Visão geral', icon: LayoutDashboard },
@@ -82,11 +83,7 @@ function LeadsPage() {
 }
 
 function ReportsPage() {
-  const query = useQuery({ queryKey: ['overview'], queryFn: ({ signal }) => getJson<Overview>('/overview', signal) });
-  const a = query.data?.attendance;
-  return <><Header title="Relatórios" /><QueryState isPending={query.isPending} error={query.error}>
-    {a && <><div className="two-column"><section className="panel report"><h2>Durante o expediente</h2><strong>{a.inside}</strong><span>entradas · Google indicado</span><div className="report-stat"><b>{a.insideAnswered}</b><span>respondidas</span></div><div className="report-stat"><b>{String(a.insideMedian).replace('.', ',')} min</b><span>mediana até resposta humana</span></div></section><section className="panel report"><h2>Fora do expediente</h2><strong>{a.outside}</strong><span>entradas · Google indicado</span><div className="report-stat"><b>{a.outsideAnswered}</b><span>respondidas</span></div><div className="report-stat"><b>{String(a.outsideMedian).replace('.', ',')} min</b><span>mediana de espera corrida</span></div></section></div><section className="panel report-summary"><h2>Fechamentos observados</h2><strong>7 eventos em 6 contatos</strong><span>Origem Google indicada · receita não disponível</span></section></>}
-  </QueryState></>;
+  return <DiagnosisReports/>;
 }
 
 function SettingsPage() {

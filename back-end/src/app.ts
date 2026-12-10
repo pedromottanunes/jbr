@@ -11,6 +11,8 @@ import {registerMongoData} from './mongo/routes.js';
 import {authConfig,registerAuth} from './auth.js';
 import {runWorkerLoop} from './mongo/worker-loop.js';
 import {WorkerStopping} from './mongo/cancellation.js';
+import {registerDiagnoses,mongoDiagnosisStore,fileDiagnosisStore,memoryDiagnosisStore} from './diagnoses.js';
+import {registerHistoricalReport, mongoReportStore} from './historical-report.js';
 
 export function buildApp(options: { mode?: string; databasePath?: string;mongo?:MongoContext } = {}) {
   const production = process.env.NODE_ENV === 'production';
@@ -59,13 +61,19 @@ export function buildApp(options: { mode?: string; databasePath?: string;mongo?:
       await checkSchema(ctx);
       if(authentication)await registerAuth(instance,ctx,authentication);
       registerMongoData(instance,ctx);
+      registerDiagnoses(instance,mongoDiagnosisStore(ctx));
+      registerHistoricalReport(instance,mongoReportStore(ctx));
       if(process.env.EMBEDDED_WORKER==='true')instance.addHook('onListen',async()=>{
         instance.log.info('Worker integrado ativo; fila persistida no Atlas.');
         worker=runWorkerLoop(ctx,shutdown.signal,message=>instance.log.warn(message));
       });
     });
-    else registerLocalData(app,options.databasePath); return app;
+    else {
+      registerLocalData(app,options.databasePath);
+      registerDiagnoses(app,fileDiagnosisStore(process.env.DIAGNOSIS_PREVIEW_FILE));
+    } return app;
   }
+  registerDiagnoses(app,memoryDiagnosisStore());
   app.get('/api/v1/status',async()=>({mode:'demo'}));
   app.get('/api/v1/overview', async (_request, reply) => {
     reply.header('Cache-Control', 'private, no-store');

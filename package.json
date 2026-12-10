@@ -21,6 +21,8 @@
     "mongo:check": "tsx back-end/scripts/mongo.ts check",
     "mongo:setup": "tsx back-end/scripts/mongo.ts setup",
     "mongo:import": "tsx back-end/scripts/mongo-import.ts",
+    "diagnoses:publish": "tsx back-end/scripts/publish-diagnosis.ts",
+    "reports:publish-history": "tsx back-end/scripts/publish-historical-report.ts",
     "mongo:credentials": "tsx back-end/scripts/mongo.ts credentials",
     "dev:worker": "tsx back-end/scripts/mongo.ts worker",
     "sync:budget": "tsx back-end/scripts/mongo.ts budget",

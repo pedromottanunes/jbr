@@ -5,12 +5,13 @@ import { Search } from 'lucide-react';
 import {GoogleAdsMark,HeadingIcon} from './Presentation';
 import {Attendance} from './Attendance';
 import {AttendanceSyncBadge} from './AttendanceSync';
+import {DiagnosisReports} from './DiagnosisReports';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { getJson, formatNumber, formatMoney } from './api';
 
 type Totals={contacts:number;conversations:number;messages:number;conversationsWithMessages:number;googleIndicated:number};
 type Sync={status:string;checkedAt?:string;from?:string;until?:string;completedChats?:number;candidateChats?:number;requests?:number};
-export type Status={mode:string;publishedAt?:string;sync?:Sync;totals?:Totals;googleAds?:{connected:boolean}};
+export type Status={mode:string;publishedAt?:string;sync?:Sync;totals?:Totals;googleAds?:{connected:boolean};historicalMapAvailable?:boolean};
 type RealAds={connected:boolean;period?:{start:string;end:string};syncedAt?:string;campaigns:{id:string;name:string;clicks:number;impressions:number;spend:number;conversions:number}[];metrics:{clicks:number;impressions:number;spend:number;conversions:number}|null};
 type Contact={id:string;label:string;phone:string|null;firstInboundAt:string|null;source:string};
 type Page<T>={items:T[];total:number;nextCursor:number|null};
@@ -47,6 +48,6 @@ export function ConnectedConversations({status}:{status:Status}) {
  return <><Title title="Conversas" status={status} headerNotice={<><AttendanceSyncBadge/><div ref={setNoticeTarget} className="attendance-notice-slot"/></>}><div ref={setPeriodTarget} className="attendance-period-slot"/><span className="read-only">Somente leitura</span></Title><Attendance status={status} periodTarget={periodTarget} noticeTarget={noticeTarget}/></>;
 }
 
-export function ConnectedReports({status}:{status:Status}) {return <><Title title="Relatórios" status={status}/><section className="panel settings"><h2><HeadingIcon label="Cobertura da coleta"/>Cobertura da coleta</h2><dl><dt>Contatos registrados</dt><dd>{formatNumber(status.totals?.contacts??0)}</dd><dt>Eventos analisados</dt><dd>{formatNumber(status.totals?.messages??0)}</dd><dt>Janela de atualização</dt><dd>{date(status.sync?.from)} a {date(status.sync?.until)}</dd><dt>Conversas coletadas na janela</dt><dd>{status.sync?.completedChats??'—'} / {status.sync?.candidateChats??'—'}</dd><dt>Última execução</dt><dd>{stateLabel(status.sync)}</dd></dl><p className="small-note">Qualificação, propostas e vendas dependem da classificação dos contatos. Esses resultados ainda não estão consolidados.</p></section></>;}
+export function ConnectedReports({status}:{status:Status}) {return <><DiagnosisReports connected/><details className="panel diagnosis-method"><summary><HeadingIcon label="Cobertura da coleta"/>Cobertura geral do CRM</summary><section className="settings"><dl><dt>Contatos registrados</dt><dd>{formatNumber(status.totals?.contacts??0)}</dd><dt>Eventos registrados</dt><dd>{formatNumber(status.totals?.messages??0)}</dd><dt>Janela de atualização</dt><dd>{date(status.sync?.from)} a {date(status.sync?.until)}</dd><dt>Conversas coletadas na janela</dt><dd>{status.sync?.completedChats??'—'} / {status.sync?.candidateChats??'—'}</dd><dt>Última execução</dt><dd>{stateLabel(status.sync)}</dd></dl><p className="small-note">Cobertura geral da base, independente dos casos selecionados em cada diagnóstico. Qualificação, propostas e vendas ainda não estão consolidadas.</p></section></details></>;}
 
 export function ConnectedSettings({status}:{status:Status}) {return <><Title title="Configurações" status={status}/><section className="panel settings"><h2><HeadingIcon label="Integrações"/>Integrações</h2><dl><dt>Ambiente</dt><dd>Local · dados reais</dd><dt>Banco de dados</dt><dd>{status.mode==='mongo'?'MongoDB Atlas':'SQLite local'}</dd><dt>Umbler Talk</dt><dd>Somente leitura</dd><dt>Última coleta</dt><dd>{date(status.sync?.checkedAt)}</dd><dt>Status</dt><dd>{stateLabel(status.sync)}</dd><dt className="google-brand"><GoogleAdsMark/>Google Ads</dt><dd>{status.googleAds?.connected?'Dados sincronizados':'Aguardando sincronização'}</dd><dt>Sincronização automática</dt><dd>Desativada</dd></dl></section></>;}

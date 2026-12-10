@@ -1,6 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { resolve, dirname, join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
+import { existsSync } from 'node:fs';
+import { registerHistoricalReport, sqliteReportStore } from './historical-report.js';
+import { historicalReportId } from '../../shared/historical-report.js';
 import { readFile, stat } from 'node:fs/promises';
 import { registerFunnel } from './funnel.js';
 import { adsDetail } from './ads-detail.js';
@@ -36,7 +39,25 @@ export function registerLocalData(app: FastifyInstance, databasePath = resolve('
   registerAdsBalance(app,settings,ads);
   registerGoogleSync(app,ads);
   app.get<{Querystring:{start?:string;end?:string;campaign?:string}}>('/api/v1/ads/detail',{schema:{querystring:{type:'object',additionalProperties:false,properties:{start:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'},end:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'},campaign:{type:'string',pattern:'^[0-9]*$',maxLength:30}}}}},async req=>adsDetail(await ads(),req.query));
-  app.get('/api/v1/status', async () => ({ mode: 'local', provider: 'Umbler Talk', ...meta(), totals: totals(), googleAds: { connected: (await ads()).connected } }));
+  const historicalMapFile = process.env.JBR_LOCAL_HISTORICAL_MAP;
+  const mapDatabasePath = join(dirname(databasePath), 'mapeamento-atendimentos.sqlite3');
+  const mapDatabase = existsSync(mapDatabasePath) ? new DatabaseSync(mapDatabasePath, { readOnly: true }) : undefined;
+  if (mapDatabase) app.addHook('onClose', async () => mapDatabase.close());
+  const historyStore = sqliteReportStore(mapDatabase);
+  registerHistoricalReport(app, historyStore);
+  const historicalMapAvailable = Boolean(mapDatabase || historicalMapFile);
+  if (historicalMapAvailable) {
+    app.get('/relatorios/mapa-historico', async (_req, reply) => {
+      if (await historyStore.overview()) return reply.redirect('/relatorios?analise=' + historicalReportId);
+      reply.header('Content-Security-Policy', "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+      reply.header('Cache-Control', 'no-store');
+      const map = mapDatabase?.prepare('SELECT pagina_html FROM relatorio WHERE id=1').get();
+      if (typeof map?.pagina_html === 'string') return reply.type('text/html; charset=utf-8').send(map.pagina_html);
+      if (historicalMapFile) return reply.type('text/html; charset=utf-8').send(await readFile(historicalMapFile));
+      return reply.code(404).send();
+    });
+  }
+  app.get('/api/v1/status', async () => ({ mode: 'local', provider: 'Umbler Talk', ...meta(), historicalMapAvailable, totals: totals(), googleAds: { connected: (await ads()).connected } }));
   app.get('/api/v1/overview', async () => ({ mode: 'local', ...totals(), ...meta(), range: statement('SELECT min(at) AS first,max(at) AS last FROM crm_messages').get() }));
   app.get('/api/v1/ads', async () => ads());
   app.get<{Querystring: {q?: string;cursor?: number;limit?: number}}>('/api/v1/contacts', { schema: {querystring:pageSchema} }, async request => {
