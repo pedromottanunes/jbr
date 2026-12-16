@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, FileSearch, Link2, MessageSquareText } from 'lucide-react';
@@ -6,6 +6,8 @@ import { getJson } from './api';
 import { actorLabels, scheduleLabels, type Diagnosis, type DiagnosisCase, type DiagnosisList, type DiagnosisReport } from '../../shared/diagnoses';
 import './diagnoses.css';
 import { HistoricalDashboard } from './HistoricalDashboard';
+import { ReportPeriod } from './ReportPeriod';
+import { filterHistory, reportBounds, withinReport } from '../../shared/report-period';
 import { historicalReportId, type HistoricalReport } from '../../shared/historical-report';
 
 const date = (value: string) => new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
@@ -76,6 +78,13 @@ export function DiagnosisReports({ connected = false }: { connected?: boolean })
   const history = historical.data?.report;
   const selectedId = params.get('analise') ?? (history ? historicalReportId : connected && historical.isPending ? undefined : summaries[0]?.id);
   const showHistory = selectedId === historicalReportId;
+  const limits=showHistory && history?.painel.periodRows ? reportBounds(history) : null;
+  const start=params.get('de')??'',end=params.get('ate')??'';
+  const filter=useMemo(()=>{
+    if(!showHistory || !history?.painel.periodRows || !withinReport({start,end},reportBounds(history)))return null;
+    return filterHistory(history,{start,end});
+  },[history,showHistory,start,end]);
+  const dateKey=start+'/'+end;
   const detail = useQuery({ queryKey: ['diagnosis-report', selectedId], enabled: !!selectedId && !showHistory,
     queryFn: ({ signal }) => getJson<DiagnosisReport>('/diagnoses/' + encodeURIComponent(selectedId!), signal) });
   const report = detail.data, diagnosisId = params.get('diagnostico');
@@ -85,15 +94,17 @@ export function DiagnosisReports({ connected = false }: { connected?: boolean })
   }
   return <div className="diagnosis-page">
     <header className="report-heading"><h1>Relatórios</h1>
+    {limits && <ReportPeriod key={dateKey+limits.end} limits={limits} applied={filter?.period??null}/>}
     {(!!summaries.length || !!history || !!selectedId) && <div className="diagnosis-picker"><label>Análise disponível<select value={selectedId ?? ''} onChange={e => select(e.target.value)}>
-      {history && <option value={historicalReportId}>Atendimento · Desde 1º de outubro de 2026</option>}
+      {history && <option value={historicalReportId}>Atendimento · 01/10/2026 a {day(history.cut)}</option>}
       {selectedId && !(history && showHistory) && !summaries.some(r => r.id === selectedId) && <option value={selectedId}>{report?.title ?? 'Análise do link'}</option>}
       {summaries.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
     </select></label>{listing.hasNextPage && <button disabled={listing.isFetchingNextPage} onClick={() => void listing.fetchNextPage()}>Carregar análises anteriores</button>}</div>}</header>
     {((listing.isPending && !history) || (connected && historical.isPending && !params.has('analise'))) && <div className="state" role="status">Carregando análises publicadas…</div>}
     {listing.error && <div className="state error" role="alert">Não foi possível carregar as análises. <button onClick={() => void listing.refetch()}>Tentar novamente</button></div>}
     {historical.error && <div className="state error" role="alert">Falha ao carregar o histórico de outubro. <button onClick={() => void historical.refetch()}>Tentar novamente</button></div>}
-    {showHistory && history && <HistoricalDashboard report={history}/>}
+    {limits && (start||end) && !filter && <p className="state" role="alert">As datas do link estão fora do período disponível. Exibindo o histórico completo.</p>}
+    {showHistory && history && <HistoricalDashboard key={dateKey+history.updated} report={filter?.report??history} filter={filter}/>}
     {showHistory && !history && (historical.isSuccess || !connected) && <p className="state">O histórico desde outubro ainda não foi publicado neste ambiente.</p>}
     {listing.isSuccess && (!connected || historical.isSuccess) && !summaries.length && !selectedId && <section className="panel diagnosis-empty"><MessageSquareText size={30}/><h3>Nenhuma análise publicada ainda</h3></section>}
     {selectedId && !showHistory && detail.isPending && <div className="state" role="status">Carregando os diagnósticos…</div>}

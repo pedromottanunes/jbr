@@ -83,7 +83,7 @@ function LeadAction({item,rank,edition,open}:{item:FollowUp;rank:number;edition:
 export function HotList({items,edition,cut,open}:{items:FollowUp[];edition:string;cut:string}&OpenCase) {
   const [search,setSearch]=useState(''),[tier,setTier]=useState(''),[selected,setSelected]=useState(0);
   const focus=useRef<HTMLDivElement>(null);
-  if(!items.length)return <section className="panel history-panel"><h2>Hot List</h2><p>Ainda não há contatos selecionados nesta edição.</p></section>;
+  if(!items.length)return <section className="panel history-panel"><h2>Hot List</h2><p>Nenhum contato da Hot List tem entrada neste período. Experimente ampliar as datas.</p></section>;
   const needle=fold(search);
   const matches=items.map((item,index)=>({item,rank:index+1})).filter(({item})=>
     (!tier || item.priority===tier) && (!needle || fold([item.name,item.subject,item.reason,item.stage].join(' ')).includes(needle)));
@@ -141,7 +141,7 @@ export function TeamCases({examples,open}:{examples:TeamExample[]}&OpenCase) {
   },[]);
   return <section className="panel history-panel team-cases">
     <h2 ref={heading} id="casos"><BookOpen size={19}/> Casos para discutir com a equipe <span className="hot-badge">{examples.length}</span></h2>
-    <p>Escolha um tema, confira a troca de mensagens e combine com a equipe uma ação para o próximo atendimento.</p>
+    <p>{examples.length?'Escolha um tema, confira a troca de mensagens e combine com a equipe uma ação para o próximo atendimento.':'Nenhum caso comentado para os contatos deste período.'}</p>
     {topics.length>1 && <div className="case-filters" role="group" aria-label="Filtrar casos por tema">
       {['',...topics].map(t=><button key={t} aria-pressed={t===topic} onClick={()=>{setTopic(t);setLimit(6);}}>
         {t||'Todos'} <b>{t?examples.filter(ex=>(ex.topic||'Atendimento')===t).length:examples.length}</b></button>)}

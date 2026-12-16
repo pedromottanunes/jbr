@@ -14,7 +14,9 @@ export function ConversationDetail({id,back,edition}:{id:string;back?:()=>void;e
   return <section className="panel history-panel">{back && <button className="history-link" onClick={back}><ArrowLeft size={15}/> Voltar às conversas</button>}
     {q.isPending && <p role="status">Carregando conversa…</p>}
     {q.error && <p role="alert">Não foi possível abrir a conversa. <button onClick={()=>void q.refetch()}>Tentar novamente</button></p>}
-    {r && <><h2>{r.name}</h2><p>{time(r.first)} · {r.segment} · {r.origin}</p>
+    {r && <><h2>{r.name}</h2>
+      {r.leadFirst && r.leadFirst!==r.first && <p><b>Primeiro contato do lead</b> · {time(r.leadFirst)}</p>}
+      <p><b>Início desta conversa</b> · {time(r.first)} · {r.segment} · {r.origin}</p>
       <div className="history-case-meta"><div><b>Etapa alcançada</b><span>{r.covered?r.stage:'Histórico parcial'}</span></div><div><b>Última situação observada</b><span>{r.result}</span></div><div><b>Última mensagem</b><span>{time(r.last)} · {formatNumber(r.count)} mensagens no período</span></div></div>
       {r.cta && <p><b>Frase de abertura</b> · {r.cta}</p>}
       {r.flags.length>0 && <p><b>Temas identificados</b> · {r.flags.join(' · ')}</p>}
@@ -25,12 +27,12 @@ export function ConversationDetail({id,back,edition}:{id:string;back?:()=>void;e
     </>}</section>;
 }
 
-export function HistoricalConversations({report,caseId,onCase}:{report:HistoricalReport;caseId:string;onCase:(id:string)=>void}) {
+export function HistoricalConversations({report,caseId,onCase,ids}:{report:HistoricalReport;caseId:string;onCase:(id:string)=>void;ids?:Set<string>}) {
   const [search,setSearch]=useState(''),[origin,setOrigin]=useState(''),[stage,setStage]=useState(''),[topic,setTopic]=useState(''),[page,setPage]=useState(0);
   const query=useQuery({queryKey:['historical-cases',report.updated],enabled:!caseId,queryFn:({signal})=>getJson<{cases:CaseIndex[]}>('/historical-report/cases',signal)});
   if(caseId) return <ConversationDetail id={caseId} edition={report.updated} back={()=>onCase('')}/>;
   const needle=fold(search.trim());
-  const rows=(query.data?.cases??[]).filter(c=>(!origin||c.origin===origin)&&(!stage||(c.covered&&c.stage===stage))&&(!topic||c.flags.includes(topic))&&(!needle||fold(c.name+' '+c.id).includes(needle)));
+  const rows=(query.data?.cases??[]).filter(c=>(!ids||ids.has(c.id))&&(!origin||c.origin===origin)&&(!stage||(c.covered&&c.stage===stage))&&(!topic||c.flags.includes(topic))&&(!needle||fold(c.name+' '+c.id).includes(needle)));
   const last=Math.max(0,Math.ceil(rows.length/pageSize)-1), current=Math.min(last,page);
   function filter(label:string,value:string,options:string[],change:(s:string)=>void) {
     return <label>{label}<select value={value} onChange={e=>{change(e.target.value);setPage(0);}}><option value="">Todas as opções</option>{options.sort().map(o=><option key={o}>{o}</option>)}</select></label>;
