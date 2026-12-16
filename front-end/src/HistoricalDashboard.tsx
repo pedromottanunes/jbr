@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { Activity, ArrowRight, BookOpen, CheckCheck, Clock3, Layers3, MessageCircle, MessagesSquare, Route, UsersRound } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Activity, ArrowRight, Flame, CheckCheck, Clock3, Layers3, MessageCircle, MessagesSquare, Route, UsersRound } from 'lucide-react';
 import { formatNumber } from './api';
 import { HistoricalConversations } from './HistoricalConversations';
 import type { Counts, HistoricalReport } from '../../shared/historical-report';
 import './historical-report.css';
+import { HotList, TeamCases, EvidenceDialog } from './ReportActions';
 
-const sections = ['Visão geral', 'Origens e CTAs', 'Atendimento', 'Conversas'] as const;
-const icons = [Activity, Route, Clock3, MessagesSquare];
+const sections = ['Visão geral', 'Hot List', 'Origens e CTAs', 'Atendimento', 'Conversas'] as const;
+const slugs = ['visao-geral', 'hot-list', 'origens', 'atendimento', 'conversas'];
+const icons = [Activity, Flame, Route, Clock3, MessagesSquare];
 const stages = ['Entrada / menu', 'Contato com a equipe', 'Qualificação', 'Proposta', 'Condições de pagamento', 'Venda indicada na auditoria'];
 const percent = (n: number, total: number) => total ? (n / total).toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: 1 }) : '—';
 const sorted = (counts: Counts) => Object.entries(counts).sort((a,b) => b[1] - a[1]);
@@ -39,17 +42,26 @@ function Origins({ report }: { report: HistoricalReport }) {
 }
 
 export function HistoricalDashboard({report}: {report:HistoricalReport}) {
-  const [section,setSection] = useState<typeof sections[number]>('Visão geral');
+  const [params,setParams]=useSearchParams();
+  const section=sections[slugs.indexOf(params.get('aba')??'')]??sections[0];
   const [caseId,setCaseId] = useState('');
+  function setSection(next:typeof sections[number]) {
+    setCaseId('');
+    setParams(previous=>{
+      const search=new URLSearchParams(previous);
+      search.set('aba',slugs[sections.indexOf(next)]);
+      return search;
+    },{replace:true});
+  }
   const stops = sorted(report.painel.stops), reviewedStops = stops.reduce((sum,[,n])=>sum+n,0);
   const top = stops[0], covered = report.historicos_cobertos;
   const outside = report.painel.schedules.filter(s=>s.label.includes('fora do expediente')).reduce((a,s)=>a+s.count,0);
-  function openCase(id:string) { setCaseId(id); setSection('Conversas'); }
+  const followUps = report.painel.followUps ?? [];
   return <div className="history-view">
     <div className="history-period"><span><b>Atendimento no WhatsApp</b> · 01/10/2026 a {shortDay(report.cut)}</span>
       <span className={'history-status ' + (report.complete ? 'finished' : '')}>{report.complete ? (report.unresolved ? 'Coleta encerrada com limites' : 'Coleta concluída') : 'Coleta em andamento'}</span></div>
     <nav className="history-tabs" aria-label="Seções do histórico">{sections.map((s,i)=>{
-      const Icon=icons[i];return <button key={s} type="button" aria-pressed={section===s} onClick={()=>{setSection(s);setCaseId('');}}><Icon size={16}/>{s}</button>;
+      const Icon=icons[i];return <button key={s} type="button" aria-pressed={section===s} onClick={()=>setSection(s)}><Icon size={16}/>{s}{s==='Hot List' && followUps.length>0 && <span className="hot-badge">{followUps.length}</span>}</button>;
     })}</nav>
     {section==='Visão geral' && <>
       <div className="history-stats">
@@ -70,6 +82,7 @@ export function HistoricalDashboard({report}: {report:HistoricalReport}) {
       </div>
       <details className="panel history-method"><summary>Fonte, cobertura e critérios da análise</summary><p>{report.painel.coverage}</p><p>{report.painel.selection}</p><p>{report.painel.method}</p><p>{formatNumber(report.mensagens_cobertas)} mensagens públicas nos históricos analisados. Última atualização em {new Date(report.updated).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}.</p></details>
     </>}
+    {section==='Hot List' && <HotList key={report.updated} items={followUps} edition={report.updated} cut={report.cut} open={setCaseId}/>}
     {section==='Origens e CTAs' && <Origins report={report}/>}
     {section==='Atendimento' && <>
       <div className="history-grid">
@@ -78,8 +91,9 @@ export function HistoricalDashboard({report}: {report:HistoricalReport}) {
           <details><summary>Todos os temas identificados</summary><Bars rows={sorted(report.painel.topics)} total={covered}/></details></section>
       </div>
       <Schedule report={report}/>
-      <section className="panel history-panel"><h2><BookOpen size={19}/> Casos para discutir com a equipe</h2><div className="history-examples">{report.painel.examples.map(ex=><article key={ex.id}><h3>{ex.title}</h3><p>{ex.observation}</p><p><b>Ação sugerida</b> · {ex.action}</p><button className="history-link" onClick={()=>openCase(ex.id)}>Conferir conversa <ArrowRight size={15}/></button></article>)}</div></section>
+      <TeamCases key={report.updated} examples={report.painel.examples} open={setCaseId}/>
     </>}
     {section==='Conversas' && <HistoricalConversations report={report} caseId={caseId} onCase={setCaseId}/>}
+    {section!=='Conversas' && caseId && <EvidenceDialog id={caseId} edition={report.updated} close={()=>setCaseId('')}/>}
   </div>;
 }

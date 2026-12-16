@@ -8,10 +8,10 @@ const fold = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toL
 const time = (s:string | null) => s ? new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}) : 'Sem registro';
 const pageSize=15;
 
-function ConversationDetail({id,back}:{id:string;back:()=>void}) {
-  const q=useQuery({queryKey:['historical-case',id],queryFn:({signal})=>getJson<HistoricalCase>('/historical-report/cases/'+encodeURIComponent(id),signal)});
+export function ConversationDetail({id,back,edition}:{id:string;back?:()=>void;edition:string}) {
+  const q=useQuery({queryKey:['historical-case',edition,id],queryFn:({signal})=>getJson<HistoricalCase>('/historical-report/cases/'+encodeURIComponent(id),signal)});
   const r=q.data;
-  return <section className="panel history-panel"><button className="history-link" onClick={back}><ArrowLeft size={15}/> Voltar às conversas</button>
+  return <section className="panel history-panel">{back && <button className="history-link" onClick={back}><ArrowLeft size={15}/> Voltar às conversas</button>}
     {q.isPending && <p role="status">Carregando conversa…</p>}
     {q.error && <p role="alert">Não foi possível abrir a conversa. <button onClick={()=>void q.refetch()}>Tentar novamente</button></p>}
     {r && <><h2>{r.name}</h2><p>{time(r.first)} · {r.segment} · {r.origin}</p>
@@ -28,7 +28,7 @@ function ConversationDetail({id,back}:{id:string;back:()=>void}) {
 export function HistoricalConversations({report,caseId,onCase}:{report:HistoricalReport;caseId:string;onCase:(id:string)=>void}) {
   const [search,setSearch]=useState(''),[origin,setOrigin]=useState(''),[stage,setStage]=useState(''),[topic,setTopic]=useState(''),[page,setPage]=useState(0);
   const query=useQuery({queryKey:['historical-cases',report.updated],enabled:!caseId,queryFn:({signal})=>getJson<{cases:CaseIndex[]}>('/historical-report/cases',signal)});
-  if(caseId) return <ConversationDetail id={caseId} back={()=>onCase('')}/>;
+  if(caseId) return <ConversationDetail id={caseId} edition={report.updated} back={()=>onCase('')}/>;
   const needle=fold(search.trim());
   const rows=(query.data?.cases??[]).filter(c=>(!origin||c.origin===origin)&&(!stage||(c.covered&&c.stage===stage))&&(!topic||c.flags.includes(topic))&&(!needle||fold(c.name+' '+c.id).includes(needle)));
   const last=Math.max(0,Math.ceil(rows.length/pageSize)-1), current=Math.min(last,page);
