@@ -60,6 +60,25 @@ it('keeps the original encrypted token working while management approval is pend
  }finally{await app.close();}
 });
 
+it('recognizes the read scope when Meta lists both grants for the system user',async()=>{
+ vi.stubEnv('META_ADS_READ_TOKEN','old-read');
+ vi.stubEnv('META_ADS_MANAGEMENT_TOKEN','new-manager');
+ const {ctx,app}=fixture();
+ const calls:string[]=[];
+ const gate=new ReadGate(0,async(url,init)=>{
+  expect(init?.method).toBe('GET');
+  calls.push(new Headers(init?.headers).get('Authorization')??'');
+  if(String(url).includes('/me/permissions'))return Response.json({data:[
+   {permission:'ads_read',status:'granted'},{permission:'ads_management',status:'granted'}
+  ]});
+  return Response.json({account_id:'523435535018960'});
+ });
+ try{
+  expect(await verifyMetaAccess(ctx,gate)).toEqual({read:'ok',readSource:'environment',management:'ok'});
+  expect(calls).toEqual(['Bearer old-read','Bearer new-manager','Bearer new-manager']);
+ }finally{await app.close();}
+});
+
 it('never uses a management token in place of a missing read token',async()=>{
  vi.stubEnv('META_ADS_MANAGEMENT_TOKEN','manage-only');
  const {ctx,app,sync,jobs}=fixture();

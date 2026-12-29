@@ -30,7 +30,9 @@ export class MetaAdsReader {
   if(!Array.isArray(permissions?.data))throw new Error('Resposta de permissões da Meta inválida.');
   const granted=permissions.data.filter(p=>p.status==='granted').map(p=>p.permission);
   if(!granted.includes(permission))return false;
-  if(permission==='ads_read')return !granted.includes('ads_management');
+  // /me/permissions can list both grants for this system user. Check the
+  // requested scope here. Reporting uses only GET with its dedicated token.
+  if(permission==='ads_read')return true;
   // Confirm visibility of the only account in scope, without changing a campaign.
   const account=await this.get('act_'+metaCardAccountId,{fields:'account_id,user_tasks'});
   return account?.account_id===metaCardAccountId&&
