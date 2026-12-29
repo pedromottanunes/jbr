@@ -1,7 +1,15 @@
 .attendance-period-slot{min-width:0}.attendance-period{display:flex;gap:10px;align-items:center;margin:0;flex-wrap:wrap}
 .attendance-period label{display:flex;align-items:center;gap:7px;font-size:12px;color:#596b83}
 .attendance-period input{min-height:38px;padding:8px 10px;border:1px solid #d9e1eb}
-.attendance-period button{min-height:38px;padding:8px 16px}
+.attendance-period button{min-height:38px;padding:8px 12px}
+.attendance-actions{display:flex;gap:inherit;flex:none}
+@media(min-width:901px){
+ .compact-header:has(.attendance-actions){gap:10px 16px}
+ .compact-header .header-tools:has(.attendance-actions){flex:0 1 max-content}
+ .compact-header:has(.attendance-actions) .header-right{flex:1 1 285px;flex-wrap:wrap;justify-content:flex-end;gap:6px 8px}
+ .attendance-period{gap:8px}
+ .attendance-period input{padding-inline:6px}
+}
 .attendance-notice-slot:empty{display:none}.attendance-notice{position:relative;color:#7b591e;font-size:11px;line-height:1.5}.attendance-notice summary{display:flex;align-items:center;gap:5px;list-style:none;white-space:nowrap;cursor:pointer;padding:6px 9px;border:1px solid #f1e1bd;border-radius:6px;background:#fff8e9;font-weight:700}.attendance-notice summary::-webkit-details-marker{display:none}.attendance-notice summary:hover{background:#fff1d5}.attendance-notice summary b{font-size:10px}.attendance-notice>div{position:absolute;top:calc(100% + 8px);right:0;width:min(320px,85vw);padding:12px;background:#fff8e9;border:1px solid #f1e1bd;border-radius:8px;box-shadow:0 8px 20px #172b4d1a;z-index:10;white-space:normal}
 .attendance-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
 .attendance-kpis article{background:#fff;border:1px solid #e1e7ef;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
