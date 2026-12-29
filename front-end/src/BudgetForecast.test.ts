@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {emptyPlan,type Rule,type BudgetCampaign} from '../../shared/budget-rules';
-import {forecast,simulateRules} from './BudgetForecast';
+import {exampleRules,forecast,simulateRules} from './BudgetForecast';
 import {parseMoney} from './BudgetDialog';
 
 it('simula as três regras da JBR sem salvar ou ativar nada',()=>{
@@ -22,6 +22,24 @@ it('simula as três regras da JBR sem salvar ou ativar nada',()=>{
  plan.rules.push(weekly('Conflito',[1,2],500));
  expect(simulateRules(plan,'2026-12-27T23:59',inventory,true).errors).toHaveLength(1);
 });
+it('mostra os modelos da tela apenas na prévia e ignora orçamentos compartilhados',()=>{
+ const plan=emptyPlan('1234567890');
+ const inventory:BudgetCampaign[]=[
+  {id:'1',budgetId:'11',name:'Exata',status:'ENABLED',cents:15000},
+  {id:'2',budgetId:'22',name:'Ampla',status:'ENABLED',cents:15000},
+  {id:'3',budgetId:'33',name:'Extra',status:'ENABLED',cents:1000,blocked:'Compartilhado'}
+ ];
+ const now='2026-12-29T11:58',day=now.slice(0,10);
+ const trial=exampleRules(plan,now,inventory);
+ expect(trial.errors).toEqual([]);
+ expect(trial.plan.rules).toHaveLength(3);
+ expect(trial.plan.rules.every(r=>r.next!>now&&r.targets.length===2)).toBe(true);
+ expect(forecast(trial.plan,inventory,day,7).map(d=>d.total)).toEqual([30000,30000,20000,20000,2000,2000,30000]);
+ expect(forecast(plan,inventory,day,7).every(d=>d.total===30000)).toBe(true);
+ expect(plan).toEqual(emptyPlan('1234567890'));
+ expect(inventory.map(c=>c.cents)).toEqual([15000,15000,1000]);
+});
+
 it('aceita centavos com vírgula ou ponto, rejeitando valores ambíguos',()=>{
  expect(parseMoney('145,55')).toBe(14555);
  expect(parseMoney('0.01')).toBe(1);

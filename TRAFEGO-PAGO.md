@@ -16,6 +16,10 @@ O CRM consulta o Google de novo para confirmar a mudança. Se o resultado ficar 
 
 Em **Tráfego pago → Regras de orçamento** (`/trafego/google/regras`), a área mostra o orçamento diário de campanhas ativas e pausadas da conta sincronizada. O CRM gerencia apenas as regras cadastradas nele. As [automações do painel do Google Ads](https://groups.google.com/g/adwords-api/c/ym1qVOLeQhs) continuam independentes. Confira essas automações antes de ativar uma programação equivalente no CRM.
 
+No computador, **Orçamentos atuais** e **Regras automáticas** ficam lado a lado, com uma tabela de sete dias abaixo. No celular, navegue por **Regras**, **Campanhas** e **Previsão**. O botão **Como funciona** explica quando o Google recebe uma mudança. Use **Histórico** para consultar os registros.
+
+Enquanto não houver regras no CRM, clique em **Simular os 3 modelos** para comparar os valores atuais com o exemplo semanal da JBR. A simulação usa as campanhas elegíveis a partir do próximo horário, sem salvar ou ativar nada. **Usar modelo** preenche uma regra e deixa a seleção das campanhas para você.
+
 1. Em **Nova regra**, escolha as campanhas, o valor diário em reais por campanha, a frequência, a hora de Brasília e a vigência. As opções incluem execução única, diária, semanal, mensal e exceção de feriado. Meses sem o dia escolhido são pulados.
 2. Em **Revisar e simular**, confira as campanhas e os totais. A regra começa pausada por padrão. Para executá-la, marque a ativação e confirme. O primeiro horário precisa estar no futuro e coincidir com o horário revisado na confirmação. Se o horário passar ou o agendador ficar sem sinal, o servidor bloqueia a ativação. Editar uma regra ativa recalcula a próxima execução. Pausar, excluir ou encerrar a vigência preserva o último valor aplicado.
 3. **Simular também as pausadas** inclui as regras com datas futuras válidas. O calendário soma o valor ao final de cada dia de todas as campanhas elegíveis, inclusive pausadas. Conflitos são sinalizados. A projeção de 7 e 30 dias é uma referência de orçamento, sem prever o gasto efetivo ou mudanças externas.
