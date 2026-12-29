@@ -74,6 +74,7 @@ button:disabled{cursor:default}
 .stage-index{display:none}
 .funnel-stage-row button{min-height:45px;border-radius:7px;background:#f1f4f9;padding:10px 14px}
 .funnel-stage-row button.selected{border-color:#b6c9e8}
+.funnel-overview .funnel-stage-row button:disabled,.funnel-overview .origin-legend button:disabled{opacity:1;cursor:default;pointer-events:none}
 .funnel-bar{background:#dce7f8}
 .funnel-stage-row:nth-child(2) .funnel-bar{background:#d5eee3}
 .stage-label{font-size:13px}

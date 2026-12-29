@@ -1,3 +1,4 @@
+import {useAccess} from './Auth';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {Link} from 'react-router-dom';
 import {useMutation,useQuery} from '@tanstack/react-query';
@@ -53,6 +54,7 @@ function EventLog({history}:{history:BudgetEvent[]}){
 }
 
 export function BudgetRules(){
+ const {can}=useAccess(),edit=can('budgetEdit');
  const [overlay,setOverlay]=useState<Overlay|null>(null);
  const [view,setView]=useState<View>('rules');
  const [campaignPage,changeCampaignPage]=useState(0);
@@ -108,7 +110,7 @@ export function BudgetRules(){
  return <div className="br-page" data-view={view}>
   <header className="page-header br-heading">
    <div>
-    <div className="br-crumb"><Link to="/trafego/google"><GoogleAdsMark/>Google Ads</Link>
+    <div className="br-crumb">{can('google')?<Link to="/trafego/google"><GoogleAdsMark/>Google Ads</Link>:<><GoogleAdsMark/>Google Ads</>}
      <ChevronRight size={13}/>Conta {board.accountId} · Brasília
      <span className={'br-status '+(board.running&&!board.workerIssue?'br-online':'')} title={board.heartbeatAt?'Última verificação em '+stamp(board.heartbeatAt):status}>
       {board.workerIssue?'Verificar agendador':status}</span>
@@ -139,8 +141,8 @@ export function BudgetRules(){
   </nav>
   <section className="panel br-campaigns">
    <div className="br-split"><h2><Wallet/>Orçamentos atuais</h2>
-    <button disabled={!ready} onClick={()=>open({kind:'manual'})}><SlidersHorizontal/>Ajustar agora</button></div>
-   {ready&&<p className="br-context">O valor muda no Google Ads assim que você confirma o ajuste.</p>}
+    {edit?<button disabled={!ready} onClick={()=>open({kind:'manual'})}><SlidersHorizontal/>Ajustar agora</button>:<small>Somente leitura</small>}</div>
+   {edit&&ready&&<p className="br-context">O valor muda no Google Ads assim que você confirma o ajuste.</p>}
    {live.isPending?<p className="br-empty">Consultando o Google Ads…</p>:live.isError||live.data?.accountId!==board.accountId?
     <p className="br-alert">Não foi possível consultar as campanhas. Verifique a conexão com o Google Ads e atualize os dados.</p>:
     !inventory.length?<p className="br-empty">Nenhuma campanha ativa ou pausada foi encontrada.</p>:
@@ -149,18 +151,18 @@ export function BudgetRules(){
       <span className={'br-status '+(c.status==='ENABLED'?'br-online':'')}>{c.status==='ENABLED'?'Ativa':'Pausada'}</span>
       {c.blocked||'ID '+c.id}</small></div>
      <strong>{c.cents?brl(c.cents):'—'}<span>/dia</span></strong>
-     <button title="Ajustar orçamento agora" aria-label={'Ajustar '+c.name} disabled={!!c.blocked||config.isError||board.restores.some(t=>t.id===c.id)} onClick={()=>open({kind:'manual',id:c.id})}><Pencil/></button>
+     {edit&&<button title="Ajustar orçamento agora" aria-label={'Ajustar '+c.name} disabled={!!c.blocked||config.isError||board.restores.some(t=>t.id===c.id)} onClick={()=>open({kind:'manual',id:c.id})}><Pencil/></button>}
     </div>)}</div>}
    <div className="br-split br-campaign-foot">
     {ready&&<div><span>{eligibleCampaigns.length===inventory.length?'Total diário':'Total elegível'}</span> <strong>{brl(total)}</strong></div>}
     <Pager count={inventory.length} page={cp} move={changeCampaignPage}/>
-    <button className="br-text" onClick={()=>open({kind:'limit'})} disabled={config.isError}><Settings2/>Limite por campanha · {brl(board.limit)}</button>
+    {edit?<button className="br-text" onClick={()=>open({kind:'limit'})} disabled={config.isError}><Settings2/>Limite por campanha · {brl(board.limit)}</button>:<small>Limite por campanha · {brl(board.limit)}</small>}
    </div>
   </section>
   <section className="panel br-rules">
    <div className="br-split"><h2><CalendarClock/>Regras automáticas</h2>
-    <button disabled={!ready} className="br-primary" onClick={()=>open({kind:'save'})}><Plus/>Nova regra</button></div>
-   {!board.rules.length?<div className="br-models">
+    {edit&&<button disabled={!ready} className="br-primary" onClick={()=>open({kind:'save'})}><Plus/>Nova regra</button>}</div>
+   {!board.rules.length&&!edit?<p className="br-empty">Nenhuma regra cadastrada.</p>:!board.rules.length?<div className="br-models">
     <p>Escolha um modelo da JBR para repetir o ajuste toda semana.</p>
     <div className="br-model-grid">
      {budgetModels.map(m=><button key={m.name} disabled={!ready} onClick={()=>open({kind:'save',model:m})}>
@@ -182,11 +184,11 @@ export function BudgetRules(){
        <small>{restore?'Retorno em '+timeBR(restore.at):describeRule(r)}</small>
        {issue&&<small className="br-warn">Revise o vínculo dos orçamentos.</small>}</div>
       <div><b>{brl(r.cents)}</b><small className={'br-status '+(r.active||restore?'br-online':'')}>{restore?'Em vigor':r.active?'Ativa':ended?'Encerrada':'Pausada'}</small></div>
-      <div className="br-actions">
+      {edit&&<div className="br-actions">
        <button disabled={!!restore||config.isError||!r.active&&(!board.running||!ready||ended||issue)} onClick={()=>open({kind:'toggle',rule:r})}>{r.active?<Pause/>:<Play/>}{r.active?'Pausar':'Ativar'}</button>
        <button disabled={!!restore||!ready} aria-label={'Editar '+r.name} title="Editar" onClick={()=>open({kind:'save',rule:r})}><Pencil/></button>
        <button disabled={!!restore||config.isError} aria-label={'Excluir '+r.name} title="Excluir" onClick={()=>open({kind:'delete',rule:r})}><Trash2/></button>
-      </div></article>;
+      </div>}</article>;
     })}</div>
     <div className="br-split br-rule-foot"><small>{active===0?'Nenhuma regra ativa':active===1?'1 regra ativa':active+' regras ativas'} · Clique no nome para ver detalhes.</small>
      <Pager count={board.rules.length} page={rp} move={changeRulePage}/></div>
@@ -198,9 +200,9 @@ export function BudgetRules(){
   {overlay==='history'&&<InfoDialog wide title="Histórico de alterações" close={()=>setOverlay(null)}><EventLog history={board.history}/></InfoDialog>}
   {overlay==='help'&&<InfoDialog title="Como funciona o orçamento?" close={()=>setOverlay(null)}>
    <div className="br-guide">
-    <div><h3><SlidersHorizontal/>Para alterar agora</h3><p>Em <b>Ajustar agora</b>, escolha as campanhas, informe o valor diário de cada uma e confira o total. Só a confirmação envia o ajuste ao Google Ads.</p></div>
+    {edit&&<><div><h3><SlidersHorizontal/>Para alterar agora</h3><p>Em <b>Ajustar agora</b>, escolha as campanhas, informe o valor diário de cada uma e confira o total. Só a confirmação envia o ajuste ao Google Ads.</p></div>
     <div><h3><CalendarClock/>Para programar uma mudança</h3><p>Use <b>Nova regra</b> ou um modelo. Selecione campanhas, dias e horário. Você pode simular e salvar a regra pausada. Ative quando quiser iniciar a programação.</p>
-    <p className="br-note">Se você definir R$ 150 na segunda e R$ 100 na quinta, cada campanha mantém R$ 150 de segunda a quarta. Na quinta, passa a R$ 100 até o próximo ajuste.</p></div>
+    <p className="br-note">Se você definir R$ 150 na segunda e R$ 100 na quinta, cada campanha mantém R$ 150 de segunda a quarta. Na quinta, passa a R$ 100 até o próximo ajuste.</p></div></>}
     <div><h3>O que entra na previsão?</h3><p>A tabela mostra o orçamento no fim de cada dia para as campanhas elegíveis{hasPaused?', inclusive as pausadas':''}. O gasto real pode variar. Ajustar o valor mantém o status da campanha.</p></div>
     <p className="br-alert">As automações criadas diretamente no Google Ads continuam independentes. Confira se já existe uma regra para o mesmo horário. O agendador do CRM precisa estar online.</p>
    </div>

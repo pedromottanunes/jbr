@@ -1,3 +1,4 @@
+import {can} from '../authorization.js';
 import {registerAi} from './ai-routes.js';
 import {registerMeta} from './meta.js';
 import type {FastifyInstance} from 'fastify';
@@ -52,8 +53,16 @@ export function registerMongoData(app:FastifyInstance,ctx:MongoContext){
   const result=await ensureAttendanceCoverage(ctx,req.body);return reply.code(result.status==='running'?202:200).send(result);
  });
  registerAdsBalance(app,null,()=>read.ads('daily'),{store:new MongoBudgetStore(ctx),tokenProvider:mongoGoogleTokens(ctx),autoSync:false,syncStatus:()=>syncStatus('budget'),requestSync:async(force)=>{const job=await requestJob('budget',{force});return {status:'pending',nextAttemptAt:job.nextAttemptAt};}});
- app.get('/api/v1/status',async()=>{
-  const r=await read.revision(),{connected}=await read.adsHeader();
+ app.get('/api/v1/status',async(req)=>{
+  const r=await read.revision();
+  if(req.access&&!req.access.master){
+   const google=can(req,'google')||can(req,'integrations')?await read.adsHeader():null;
+   return {mode:'mongo',publishedAt:r.meta.publishedAt,
+    sync:can(req,'reports')||can(req,'integrations')?r.meta.sync:{status:r.meta.sync?.status},
+    totals:can(req,'reports')?r.totals:undefined,
+    googleAds:google?{connected:google.connected,campaignControl:can(req,'googleCampaigns')&&!!google.connected&&process.env.INTEGRATIONS_ENABLED==='true'}:undefined};
+  }
+  const {connected}=await read.adsHeader();
   return {mode:'mongo',storage:'MongoDB Atlas',provider:'Umbler Talk',...r.meta,totals:r.totals,
    googleAds:{connected,campaignControl:!!connected&&process.env.INTEGRATIONS_ENABLED==='true'}};
  });

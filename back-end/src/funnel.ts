@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
 import {normalize,ctaRecordFor} from './cta.js';
 import type { Evidence, FunnelLead, FunnelResult, Origin, Stage, ObservedTag, MetaLeadCohort } from '../../shared/funnel.js';
+import {can} from './authorization.js';
 import {defaultPeriod} from '../../shared/period.js';
 
 export {normalize} from './cta.js';
@@ -93,10 +94,18 @@ export function registerFunnel(app:FastifyInstance,db:DatabaseSync|(()=>Promise<
  const schema={type:'object',additionalProperties:false,properties:{start:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'},end:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'},action:{type:'string',maxLength:200},origin:{type:'string',enum:['all','site','google','unknown']},stage:{type:'string',enum:['all','attended','unanswered']},q:{type:'string',maxLength:100},cursor:{type:'integer',minimum:0,maximum:1000000},limit:{type:'integer',minimum:1,maximum:50}}};
  app.get<{Querystring:Filters}>('/api/v1/funnel',{schema:{querystring:schema}},async request=>{
   if(typeof db==='function'){
-   const [d,ads]=await Promise.all([db(),readAds()]);
+   const google=can(request,'google'),leads=can(request,'leads'),meta=can(request,'meta');
+   const [d,ads]=await Promise.all([db(),google?readAds():Promise.resolve<AdsCache>({})]);
    if(mongoLeads!==d.leads||mongoPublished!==d.publishedAt||mongoAds?.daily!==ads.daily||mongoAds?.conversionDaily!==ads.conversionDaily||mongoAds?.actions!==ads.actions||mongoAds?.syncedAt!==ads.syncedAt){reports.clear();mongoLeads=d.leads;mongoAds=ads;mongoPublished=d.publishedAt;}
-   const key=JSON.stringify(request.query);let result=reports.get(key);
-   if(!result){result=summarize(d.leads,ads,request.query,d.publishedAt);reports.set(key,result);if(reports.size>12)reports.delete(reports.keys().next().value!);}
+   const {start,end,action}=request.query;
+   const filters={...(leads?request.query:{start,end}),action:google?action:undefined};
+   const key=JSON.stringify([google,leads,meta,filters]);let result=reports.get(key);
+   if(!result){
+    result=summarize(d.leads,ads,filters,d.publishedAt);
+    if(!leads)result={...result,items:[],total:0,nextCursor:null};
+    if(!meta)result={...result,metaAdCohorts:[],metrics:{...result.metrics,metaAdEvidence:0}};
+    reports.set(key,result);if(reports.size>12)reports.delete(reports.keys().next().value!);
+   }
    return result;
   }
   const current=String(db.prepare("SELECT value FROM crm_meta WHERE key='publishedAt'").get()?.value??'');

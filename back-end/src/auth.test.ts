@@ -13,7 +13,7 @@ function setup(){
  const rows=new Map<string,any>();
  const sessions={createIndex:vi.fn(),insertOne:async(doc:any)=>rows.set(doc._id,doc),deleteOne:async(query:any)=>rows.delete(query._id),findOne:async(query:any)=>{
   const row=rows.get(query._id);
-  return row&&row.credentialVersion===query.credentialVersion&&row.expiresAt>query.expiresAt.$gt?row:null;
+  return row&&row.expiresAt>query.expiresAt.$gt?row:null;
  }};
  const ctx={collection:(name:string)=>name==='auth_sessions'?sessions:name==='schema_migrations'?{findOne:async()=>({version:2})}:{},db:{command:async()=>({ok:1})}} as unknown as MongoContext;
  const app=buildApp({mongo:ctx});

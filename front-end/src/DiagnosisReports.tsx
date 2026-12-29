@@ -1,3 +1,4 @@
+import {useAccess} from './Auth';
 import {AnalyzeButton} from './AnalyzeButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -15,19 +16,20 @@ const date = (value: string) => new Date(value).toLocaleString('pt-BR', { timeZo
 const day = (value: string) => new Date(value).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
 function LeadReference({ report, item }: { report: DiagnosisReport; item: DiagnosisCase }) {
+ const leads=useAccess().can('leads');
   const [copied, setCopied] = useState('');
   async function copyPhone() {
     try { await navigator.clipboard.writeText(item.phone!); setCopied('Telefone copiado para localizar no Umbler.'); }
     catch { setCopied('Selecione e copie o telefone exibido acima.'); }
   }
   const chatId = `${report.source.organizationId}:${item.chatId}`;
-  const lookup = useQuery({ queryKey: ['diagnosis-lead', chatId], retry: false,
+  const lookup = useQuery({ queryKey: ['diagnosis-lead', chatId], enabled:leads, retry: false,
     queryFn: ({ signal }) => getJson<{ chat: { contact_id: string } }>('/conversations/' + encodeURIComponent(chatId), signal) });
   return <div className="diagnosis-lead-reference">
     {item.phone && <div className="diagnosis-phone"><b>Telefone do contato: {item.phone}</b><button onClick={() => void copyPhone()}>Copiar telefone</button></div>}
     {copied && <p role="status">{copied}</p>}
-    {lookup.data?.chat.contact_id ? <Link className="diagnosis-link" to={'/leads?' + new URLSearchParams({ lead: lookup.data.chat.contact_id })}>Abrir ficha do lead <ArrowRight size={15}/></Link>
-      : <span>{lookup.isPending ? 'Localizando ficha no CRM…' : 'Ficha não disponível na base atual. Os trechos deste histórico estão preservados abaixo.'}</span>}
+    {leads&&(lookup.data?.chat.contact_id ? <Link className="diagnosis-link" to={'/leads?' + new URLSearchParams({ lead: lookup.data.chat.contact_id })}>Abrir ficha do lead <ArrowRight size={15}/></Link>
+      : <span>{lookup.isPending ? 'Localizando ficha no CRM…' : 'Ficha não disponível na base atual. Os trechos deste histórico estão preservados abaixo.'}</span>)}
     <details><summary>Como localizar no Umbler</summary><p>Busque pelo telefone{!item.phone ? ' ou nome' : ''} do contato no Umbler e confira a data do atendimento. Os trechos já estão disponíveis nesta página. Estes IDs identificam a origem dos trechos para conferência técnica.</p><dl><dt>Contato</dt><dd>{item.contactId}</dd><dt>Conversa</dt><dd>{item.chatId}</dd></dl></details>
   </div>;
 }

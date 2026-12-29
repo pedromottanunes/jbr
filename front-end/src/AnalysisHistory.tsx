@@ -1,3 +1,4 @@
+import {useAccess} from './Auth';
 import {useEffect,useRef,useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {ArrowLeftRight,CalendarDays,ChevronLeft,ChevronRight,History,MessagesSquare,Search,X} from 'lucide-react';
@@ -31,8 +32,10 @@ function Comparison({first,second,close}:{first:AnalysisJob;second:AnalysisJob;c
 }
 
 export default function AnalysisHistory(){
+ const {can}=useAccess(),both=can('aiSingle')&&can('aiPeriod');
+ const initial=both?'all':can('aiSingle')?'single':'period';
  const client=useQueryClient();
- const [type,setType]=useState<HistoryType>('all'),[page,setPage]=useState(0);
+ const [type,setType]=useState<HistoryType>(initial),[page,setPage]=useState(0);
  const [input,setInput]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState('');
  const [opened,setOpened]=useState<{item:HistoryItem;q:string}|null>(null);
  const [selection,setSelection]=useState<AnalysisJob[]|null>(null);
@@ -60,16 +63,16 @@ export default function AnalysisHistory(){
   <header className="page-header ah-title">
    <h1>Análises IA</h1>
    <div className="ah-buttons">
-    <button className="ah-secondary" aria-pressed={!!selection} onClick={()=>selection?setSelection(null):compare()}>
-     <ArrowLeftRight size={16}/>{selection?'Cancelar comparação':'Comparar períodos'}</button>
+    {can('aiPeriod')&&<button className="ah-secondary" aria-pressed={!!selection} onClick={()=>selection?setSelection(null):compare()}>
+     <ArrowLeftRight size={16}/>{selection?'Cancelar comparação':'Comparar períodos'}</button>}
     <AnalyzeButton/>
    </div>
   </header>
   <div className="ah-panel">
    <div className="ah-heading">
     <h2><History size={19}/> Histórico</h2>
-    <div className="ah-tabs" role="group" aria-label="Tipo de análise">{(Object.keys(tabs) as HistoryType[]).map(t=>
-     <button key={t} aria-pressed={type===t} onClick={()=>switchTab(t)}>{tabs[t]}</button>)}</div>
+    {both?<div className="ah-tabs" role="group" aria-label="Tipo de análise">{(Object.keys(tabs) as HistoryType[]).map(t=>
+     <button key={t} aria-pressed={type===t} onClick={()=>switchTab(t)}>{tabs[t]}</button>)}</div>:<span>{tabs[type]}</span>}
    </div>
    {selection&&<div className="ah-picker" role="status">{selection.length?
     <><b>{title(selection[0].period!)}</b> Selecione o segundo período. <button onClick={()=>setSelection([])}>Trocar primeiro</button></>:
@@ -84,9 +87,9 @@ export default function AnalysisHistory(){
    {invalid?<p className="ah-state" role="alert">A data final deve ser igual ou posterior à inicial.</p>:
     history.isError?<div className="ah-state" role="alert">Não foi possível carregar o histórico. <button className="ah-secondary" onClick={()=>void history.refetch()}>Tentar novamente</button></div>:
     !data||pendingSearch?<p className="ah-state" role="status">Buscando análises…</p>:
-    !total?<div className="ah-state"><History size={28}/><strong>{hasFilters||type!=='all'?'Nenhuma análise encontrada':'Nenhuma análise salva ainda'}</strong>
-     {hasFilters||type!=='all'?<button className="ah-secondary" onClick={()=>{clear();switchTab('all');}}>Ver todo o histórico</button>:
-      <span>Use “Analisar período com IA” ou abra um atendimento em Leads. Os resultados ficam salvos aqui.</span>}</div>:
+    !total?<div className="ah-state"><History size={28}/><strong>{hasFilters||type!==initial?'Nenhuma análise encontrada':'Nenhuma análise salva ainda'}</strong>
+     {hasFilters||type!==initial?<button className="ah-secondary" onClick={()=>{clear();switchTab(initial);}}>Ver todo o histórico</button>:
+      <span>Os resultados das análises ficam salvos aqui.</span>}</div>:
     <>
      <div className="ah-columns ah-legend" aria-hidden="true"><span>Análise</span><span>Criada em</span><span>Analisadas</span><span>Qualidade</span><span>Status</span><span/></div>
      {data.items.map(item=>{

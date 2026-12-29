@@ -44,6 +44,8 @@ Backup consistente anterior à troca: `local-data/backups/before-atlas-2026-11-2
 | `ads_rows` | Séries e dimensões Google separadas por tipo, posição e geração |
 | `data_revisions` | Ponteiro da geração ativa, período, metadados, totais e cobertura |
 | `publication_staging` | Gerações em preparação e limpeza de publicações interrompidas |
+| `auth_users` | Logins criados pelo master, hash da senha, funções, estado ativo e revisão |
+| `auth_sessions` | Digest do token de sessão, identificação do login, versão e expiração |
 | `settings` | Horários, vigência de sábado, SLA, retenção de conteúdo e revisão concorrente |
 | `google_budget_snapshots`, `google_budget_limits` | Última leitura, valor válido anterior, alertas e controle da consulta |
 | `sync_jobs` | Fila persistente, tentativas, status, dono e prazo de execução |
@@ -122,7 +124,7 @@ Não há agendamento automático de backups nem restauração automática neste 
 
 A revisão posterior da integração, correções de consumo, ensaios de concorrência e preparação do build estão em [REVISAO-INTEGRACAO.md](REVISAO-INTEGRACAO.md). A medição após a transição das gerações foi aproximadamente 226,5 MiB de dados e índices; as medições anteriores acima registram o estado antes dessa revisão.
 
-O CRM continua acessível apenas no computador local; conectar Atlas não publica a interface. Autenticação, sessões e permissões ainda precisam ser implementadas antes de liberar dados reais no Render. O bloqueio de produção/loopback permanece ativo.
+Conectar o Atlas em desenvolvimento mantém o acesso restrito ao computador local. A implantação no Render usa [autenticação, sessões e permissões por função](RENDER.md#usuários-e-permissões).
 
 No Render, usar API e worker com as mesmas variáveis privadas e banco, liberar os IPs de saída necessários no Atlas e manter apenas um ambiente coletor por vez. Interface, imagens da marca e código permanecem no repositório. A política de conteúdo abaixo também se aplica às referências de anexos recebidas do provedor.
 

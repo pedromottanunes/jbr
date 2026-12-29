@@ -1,6 +1,6 @@
 # Deploy no Render
 
-A versão atual suporta um administrador com login e sessão no MongoDB Atlas. O mesmo Web Service entrega a interface, a API e, quando `EMBEDDED_WORKER=true`, processa a fila. O modo local permanece restrito ao loopback.
+O CRM aceita o login master e logins individuais com permissões por função. As sessões ficam no MongoDB Atlas. O mesmo Web Service entrega a interface, a API e, quando `EMBEDDED_WORKER=true`, processa a fila. O modo local permanece restrito ao loopback.
 
 ## Serviço existente
 
@@ -95,4 +95,16 @@ O endpoint de leitura não chama a Meta. Primeiro procura o relatório do interv
 
 Os resumos são publicados antes dos detalhes. Investimento, impressões, cliques e ações são agregados por dia; alcance não é somado: consultas separadas obtêm o alcance deduplicado do intervalo exato, em segundo plano. Cadastros das contas e criativos têm cache de uma hora; não baixamos arquivos de mídia. A migração reaproveita os resumos diários antigos sem chamar a API. O cache diário tem retenção de 30 dias e, ao concluir a coleta, é limitado a 400 dias/8 MiB por conta (fora os índices). Relatórios exatos mantêm o limite de oito períodos. Referência: [boas práticas de Insights da Meta](https://developers.facebook.com/docs/marketing-api/insights/best-practices/).
 
-`AUTH_USERNAME` e `AUTH_PASSWORD_HASH` são obrigatórios em produção com dados reais. Sessões usam cookies HttpOnly, Secure e SameSite=Lax; somente o digest do token é persistido, com expiração TTL. Mutações exigem a origem HTTPS configurada. Tentativas de login são limitadas. Alterar o usuário ou hash invalida sessões anteriores. É um acesso de administrador único, sem níveis de permissão por usuário nesta etapa.
+## Usuários e permissões
+
+Em produção com `APP_MODE=mongo`, o login de `AUTH_USERNAME` e `AUTH_PASSWORD_HASH` permanece como master. Ele é o único que pode administrar logins. A implantação usa as variáveis existentes e o MongoDB cria a coleção `auth_users` no primeiro cadastro. Os modos locais sem autenticação não disponibilizam o cadastro.
+
+1. Em **Configurações → Usuários → Novo usuário**, informe um login e uma senha. Ambos precisam estar preenchidos. Os novos logins aceitam um caractere, assim como as senhas. Os logins ignoram maiúsculas e espaços nas pontas. As senhas preservam os espaços.
+2. Marque as funções desejadas e clique em **Criar usuário**. A tela seleciona os pré-requisitos e remove funções dependentes quando uma permissão necessária é desmarcada. Todas as funções começam desmarcadas. Um login sem permissões pode entrar e sair, mas não consegue abrir as áreas.
+3. Em **Editar**, altere as permissões, informe uma nova senha ou desmarque **Login ativo** para bloquear o acesso. Deixe a nova senha em branco para manter a atual. Salvar invalida as sessões anteriores desse login na próxima solicitação.
+
+As permissões controlam funções para toda a base. Não há filtro por atendente. Relatórios podem incluir dados de contatos e casos individuais. A consulta de análises permite exportação e os relatórios por período incluem os casos daquele período. A permissão de gerar análises também permite interromper o processamento daquele tipo. Regras de orçamento já ativas continuam em execução mesmo que o login do autor seja desativado.
+
+A API verifica a sessão e as permissões a cada solicitação. Alterar as credenciais do master invalida todas as sessões. Os cookies usam HttpOnly, Secure e SameSite=Lax. O servidor armazena o digest do token com expiração de 12 horas e o hash das senhas com scrypt e salt individual. Mutações exigem a origem HTTPS configurada. Há limites de tentativas por login e por servidor.
+
+Use `npm run verify:users` com `mongod` no PATH ou `MONGOD_BINARY` definido para testar o fluxo em uma réplica local temporária. O teste bloqueia chamadas externas e usa credenciais fictícias.

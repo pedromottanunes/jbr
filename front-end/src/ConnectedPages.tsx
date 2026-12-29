@@ -1,5 +1,6 @@
+import {useAccess} from './Auth';
 import {useDebouncedValue} from './useDebouncedValue';
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import {GoogleAdsMark,HeadingIcon,MetaMark} from './Presentation';
@@ -10,6 +11,7 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { ApiError,getJson,sendJson,formatNumber,formatMoney } from './api';
 import type {MetaAccessCheck,MetaAccessState} from '../../shared/meta';
 
+const UserManagement=lazy(()=>import('./UserManagement').then(m=>({default:m.UserManagement})));
 type Totals={contacts:number;conversations:number;messages:number;conversationsWithMessages:number;googleIndicated:number};
 type Sync={status:string;checkedAt?:string;from?:string;until?:string;completedChats?:number;candidateChats?:number;requests?:number};
 export type Status={mode:string;publishedAt?:string;sync?:Sync;totals?:Totals;googleAds?:{connected:boolean;campaignControl?:boolean};historicalMapAvailable?:boolean};
@@ -41,11 +43,12 @@ export function ConnectedLeads({status}:{status:Status}) {
 }
 
 export function ConnectedConversations({status}:{status:Status}) {
+ const {can}=useAccess();
  const [urlParams]=useSearchParams();
  const [periodTarget,setPeriodTarget]=useState<HTMLDivElement|null>(null),[noticeTarget,setNoticeTarget]=useState<HTMLDivElement|null>(null);
  // Old bookmarked message links now open the lead's analytical record.
  const chatId=urlParams.get('chat');
- if(chatId)return <Navigate to={'/leads?'+new URLSearchParams({chat:chatId})} replace/>;
+ if(chatId&&can('leads'))return <Navigate to={'/leads?'+new URLSearchParams({chat:chatId})} replace/>;
  return <><Title title="Conversas" status={status} headerNotice={<><AttendanceSyncBadge/><div ref={setNoticeTarget} className="attendance-notice-slot"/></>}><div ref={setPeriodTarget} className="attendance-period-slot"/>{status.mode!=='mongo'&&<span className="read-only">Somente leitura</span>}</Title><Attendance status={status} periodTarget={periodTarget} noticeTarget={noticeTarget}/></>;
 }
 
@@ -82,7 +85,9 @@ function MetaAccess(){
 }
 
 export function ConnectedSettings({status}:{status:Status}){
+ const {master,required}=useAccess();
  return <><Title title="Configurações" status={status}/>
+  {master&&required&&<Suspense fallback={<p>Carregando usuários…</p>}><UserManagement/></Suspense>}
   <section className="panel settings"><h2><HeadingIcon label="Integrações"/>Integrações</h2><dl>
    <dt>Ambiente</dt><dd>{status.mode==='mongo'?'Dados reais':'Local · dados reais'}</dd>
    <dt>Banco de dados</dt><dd>{status.mode==='mongo'?'MongoDB Atlas':'SQLite local'}</dd>

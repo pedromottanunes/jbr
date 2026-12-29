@@ -5,6 +5,7 @@ import {advance,due,eligible,emptyPlan,localMinute,type BudgetBoard,type BudgetE
 import {customerId} from '../account-budget.js';
 import {GoogleBudgets} from '../integrations/google-budgets.js';
 import {ProviderReadError,integrationActionRequired} from '../integrations/read-transport.js';
+import {can} from '../authorization.js';
 import {commandPlan,RuleError,validateEnvelope} from './budget-rule-commands.js';
 import {pause} from './cancellation.js';
 import type {MongoContext} from './connection.js';
@@ -193,7 +194,7 @@ export async function runBudgetLoop(ctx:MongoContext,signal:AbortSignal,report:(
 
 export function registerBudgetRules(app:FastifyInstance,ctx:MongoContext){
  async function handle(req:FastifyRequest,reply:FastifyReply,work:(account:string)=>Promise<unknown>){
-  if((process.env.NODE_ENV==='production'&&(!req.username||req.username!==process.env.AUTH_USERNAME))||
+  if(!can(req,req.method==='POST'?'budgetEdit':'budgets')||
     (req.method==='POST'&&!req.headers.origin))return reply.code(403).send({message:'Acesso negado.'});
   reply.header('Cache-Control','no-store');
   try{return await work(accountId());}

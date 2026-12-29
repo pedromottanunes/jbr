@@ -1,3 +1,4 @@
+import {can,forbidden} from '../authorization.js';
 import {randomUUID} from 'node:crypto';
 import type {FastifyInstance} from 'fastify';
 import {type AnalysisJob,type AnalysisRow,type HistoryType,type HistoryItem,aiPageSize,emptyStats,filters,historyTypes} from '../../../shared/conversation-ai.js';
@@ -114,7 +115,10 @@ export function registerAi(app:FastifyInstance,ctx:MongoContext){
   done();
  });
  app.get<{Querystring:HistoryInput}>('/api/v1/ai/history',{schema:{querystring:historySchema}},async(req,reply)=>{
-  const {type='all',page=0,from,to}=req.query,q=req.query.q?.trim();
+  const {type:requested='all',page=0,from,to}=req.query,q=req.query.q?.trim();
+  const single=can(req,'aiSingle'),period=can(req,'aiPeriod');
+  if((requested==='single'&&!single)||(requested==='period'&&!period))return reply.code(403).send(forbidden);
+  const type=!single?'period':!period?'single':requested;
   const validDate=(s:string)=>validPeriod({start:s,end:s})&&s<='9999-12-30'&&s>='1900-01-01';
   if((from&&!validDate(from))||(to&&!validDate(to))||(from&&to&&from>to))
    return reply.code(400).send({message:'Confira as datas de criação.'});
@@ -135,6 +139,7 @@ export function registerAi(app:FastifyInstance,ctx:MongoContext){
   return {items,total,enabled:aiEnabled()};
  });
  app.get<{Querystring:Input}>(path,{schema:{querystring:scopeSchema}},async(req,reply)=>{
+  if(!can(req,req.query.chatId?'aiSingleCreate':'aiPeriodCreate'))return reply.code(403).send(forbidden);
   const found=await select(ctx,req.query);
   if(!found)return reply.code(400).send({message:'Verifique a conversa ou o período selecionado.'});
   const {org,scope,ids,period}=found;
@@ -148,6 +153,7 @@ export function registerAi(app:FastifyInstance,ctx:MongoContext){
  });
  app.post<{Body:Input&{count:number;confirmed:boolean;selection:string}}>(path,{config:{rateLimit:{max:12,timeWindow:'1 minute'}},
   schema:{body:{...scopeSchema,required:['count','confirmed','selection'],properties:{...scopeFields,selection:{type:'string',pattern:'^[a-f0-9]{64}$'},count:{type:'integer',minimum:1},confirmed:{const:true}}}}},async(req,reply)=>{
+  if(!can(req,req.body.chatId?'aiSingleCreate':'aiPeriodCreate'))return reply.code(403).send(forbidden);
   if(!aiEnabled())return reply.code(409).send({message:'A integração com a DeepSeek está desativada.'});
   const found=await select(ctx,req.body);
   if(!found||found.ids.length!==req.body.count||selectionKey(found)!==req.body.selection)return reply.code(409).send({message:'A seleção mudou. Confira os dados atualizados e tente novamente.'});
@@ -169,6 +175,7 @@ export function registerAi(app:FastifyInstance,ctx:MongoContext){
   const org=await aiOrg(ctx);
   const job=org&&await jobs.findOne({_id:req.params.id,org,...available()},{projection:{ids:0}});
   if(!org||!job)return reply.code(404).send({message:'Análise indisponível.'});
+  if(!can(req,job.period?'aiPeriod':'aiSingle'))return reply.code(403).send(forbidden);
   const {filter='all',page=0}=req.query;
   const q=job.period?req.query.q?.trim():'';
   const chatIds=q?await findChats(ctx,org,q):null;
@@ -187,7 +194,8 @@ export function registerAi(app:FastifyInstance,ctx:MongoContext){
  });
  app.post<{Params:{id:string}}>(path+'/:id/cancel',{schema:{params}},async(req,reply)=>{
   const org=await aiOrg(ctx);
-  const job=org&&await jobs.findOneAndUpdate({_id:req.params.id,org,active:true},{$set:{active:false,state:'cancelled',note:'Processamento interrompido.'},$unset:{ids:''}},{returnDocument:'after'});
+  const scope=can(req,'aiSingleCreate')?(can(req,'aiPeriodCreate')?{}:{priority:1}):{priority:0};
+  const job=org&&await jobs.findOneAndUpdate({_id:req.params.id,org,active:true,...scope},{$set:{active:false,state:'cancelled',note:'Processamento interrompido.'},$unset:{ids:''}},{returnDocument:'after'});
   if(!job)return reply.code(409).send({message:'A análise já terminou.'});
   return publicJob(job);
  });

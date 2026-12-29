@@ -1,5 +1,5 @@
 import {useDebouncedValue} from './useDebouncedValue';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChartNoAxesCombined, CircleHelp, LayoutDashboard, ChartColumnIncreasing, Menu, MessagesSquare, Search, Settings2, ContactRound, X } from 'lucide-react';
@@ -7,7 +7,7 @@ import { type Ads, type ContactPage, type Overview, formatMoney, formatNumber, g
 import { type Status, ConnectedConversations, ConnectedReports, ConnectedSettings } from './ConnectedPages';
 import { Leads } from './Leads';
 import {AttendanceSyncProvider} from './AttendanceSync';
-import {SessionControl} from './Auth';
+import {SessionControl,useAccess} from './Auth';
 import {MetaTraffic} from './MetaTraffic';
 import {GoogleAdsMark,MetaMark} from './Presentation';
 import {CalendarClock,ChevronDown,ChevronRight,Sparkles} from 'lucide-react';
@@ -95,14 +95,52 @@ function SettingsPage() {
 }
 
 export function App() {
+  const {can}=useAccess();
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const [trafficExpanded,setTrafficExpanded]=useState(location.pathname.startsWith('/trafego'));
+  useEffect(()=>{if(location.pathname.startsWith('/trafego'))setTrafficExpanded(true);},[location.pathname]);
   const expanded=trafficExpanded;
   const status=useQuery({queryKey:['status'],queryFn:({signal})=>getJson<Status>('/status',signal),refetchInterval:60_000});
   if(status.isPending||status.error) return <QueryState isPending={status.isPending} error={status.error}>{null}</QueryState>;
-  const live=['local','mongo'].includes(status.data?.mode??'');
-  return <div className="shell"><button className="mobile-menu" onClick={() => setOpen(true)} aria-label="Abrir menu"><Menu /></button>{open && <div className="scrim" onClick={() => setOpen(false)} />}
-    <aside className={`sidebar ${open ? 'open' : ''}`}><div className="brand"><img src="/jbr-logo-white.webp" alt="Grupo JBR Brasil" /><span className="brand-product">CRM <i/> JBR</span><button className="close-menu" onClick={() => setOpen(false)} aria-label="Fechar menu"><X /></button></div><nav aria-label="Menu principal">{nav.filter(n=>n.to!=='/analises-ia'||status.data!.mode==='mongo').map(n => n.to==='/trafego'?<div key={n.to}><button className={'traffic-toggle '+(location.pathname.startsWith('/trafego')?'active':'')} aria-expanded={expanded} aria-controls="traffic-submenu" onClick={()=>setTrafficExpanded(!expanded)}><n.icon size={19}/><span>Tráfego pago</span>{expanded?<ChevronDown size={15}/>:<ChevronRight size={15}/>}</button>{expanded&&<div className="traffic-submenu" id="traffic-submenu"><NavLink end to="/trafego/google" onClick={()=>setOpen(false)}><GoogleAdsMark/><span>Google Ads</span></NavLink>{status.data!.mode==='mongo'&&<NavLink to="/trafego/google/regras" onClick={()=>setOpen(false)}><CalendarClock size={17}/><span>Regras de orçamento</span></NavLink>}<NavLink to="/trafego/meta" onClick={()=>setOpen(false)}><MetaMark/><span>Meta Ads</span></NavLink></div>}</div>:<NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={() => setOpen(false)}><n.icon size={19} strokeWidth={1.8} /><span>{n.label}</span></NavLink>)}</nav><div className="sidebar-bottom"><SessionControl/></div></aside>
-    <main className="content" key={location.pathname}><AttendanceSyncProvider mode={status.data!.mode} enabled={['/','/conversas'].includes(location.pathname)}><Routes><Route path="/" element={live?<ConnectedOverview status={status.data!}/>:<OverviewPage />} /><Route path="/trafego" element={<Navigate to="/trafego/google" replace/>} /><Route path="/trafego/google" element={live?<PaidTraffic campaignControl={status.data?.googleAds?.campaignControl===true}/>:<AdsPage />} />{status.data!.mode==='mongo'&&<Route path="/trafego/google/regras" element={<Suspense fallback={<p>Carregando regras…</p>}><BudgetRules/></Suspense>}/>}<Route path="/trafego/meta" element={<MetaTraffic enabled={status.data!.mode==='mongo'}/>} /><Route path="/conversas" element={live?<ConnectedConversations status={status.data!}/>:<ConversationsPage />} />{status.data!.mode==='mongo'&&<Route path="/analises-ia" element={<Suspense fallback={<p>Carregando análises…</p>}><AnalysisHistory/></Suspense>}/>}<Route path="/leads" element={live?<Leads status={status.data!}/>:<LeadsPage />} /><Route path="/relatorios" element={live?<ConnectedReports status={status.data!}/>:<ReportsPage />} /><Route path="/configuracoes" element={live?<ConnectedSettings status={status.data!}/>:<SettingsPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></AttendanceSyncProvider></main></div>;
+  const info=status.data,mongo=info.mode==='mongo',live=mongo||info.mode==='local';
+  const traffic=[
+    {path:'/trafego/google',allowed:can('google'),label:'Google Ads',icon:<GoogleAdsMark/>,page:live?<PaidTraffic budgets={mongo&&can('budgets')} campaignControl={can('googleCampaigns')&&info.googleAds?.campaignControl===true}/>:<AdsPage/>},
+    {path:'/trafego/google/regras',allowed:mongo&&can('budgets'),label:'Regras de orçamento',icon:<CalendarClock size={17}/>,page:<Suspense fallback={<p>Carregando regras…</p>}><BudgetRules/></Suspense>},
+    {path:'/trafego/meta',allowed:can('meta'),label:'Meta Ads',icon:<MetaMark/>,page:<MetaTraffic enabled={mongo}/>}
+  ].filter(t=>t.allowed);
+  const pages:Record<string,React.ReactNode>={
+    '/':can('overview')&&(live?<ConnectedOverview status={info}/>:<OverviewPage/>),
+    '/trafego':traffic.length>0&&<Navigate to={traffic[0].path} replace/>,
+    '/conversas':can('attendance')&&(live?<ConnectedConversations status={info}/>:<ConversationsPage/>),
+    '/analises-ia':mongo&&(can('aiSingle')||can('aiPeriod'))&&<Suspense fallback={<p>Carregando análises…</p>}><AnalysisHistory/></Suspense>,
+    '/leads':can('leads')&&(live?<Leads status={info}/>:<LeadsPage/>),
+    '/relatorios':can('reports')&&(live?<ConnectedReports status={info}/>:<ReportsPage/>),
+    '/configuracoes':can('integrations')&&(live?<ConnectedSettings status={info}/>:<SettingsPage/>)
+  };
+  const visible=nav.filter(n=>pages[n.to]);
+  const first=visible[0]?.to;
+  return <div className="shell">
+    <button className="mobile-menu" onClick={()=>setOpen(true)} aria-label="Abrir menu"><Menu/></button>
+    {open&&<div className="scrim" onClick={()=>setOpen(false)}/>}
+    <aside className={'sidebar '+(open?'open':'')}>
+      <div className="brand"><img src="/jbr-logo-white.webp" alt="Grupo JBR Brasil"/><span className="brand-product">CRM <i/> JBR</span><button className="close-menu" onClick={()=>setOpen(false)} aria-label="Fechar menu"><X/></button></div>
+      <nav aria-label="Menu principal">{visible.map(n=>n.to==='/trafego'?<div key={n.to}>
+        <button className={'traffic-toggle '+(location.pathname.startsWith('/trafego')?'active':'')} aria-expanded={expanded} aria-controls="traffic-submenu" onClick={()=>setTrafficExpanded(!expanded)}>
+          <n.icon size={19}/><span>Tráfego pago</span>{expanded?<ChevronDown size={15}/>:<ChevronRight size={15}/>}
+        </button>
+        {expanded&&<div className="traffic-submenu" id="traffic-submenu">{traffic.map(t=><NavLink key={t.path} end to={t.path} onClick={()=>setOpen(false)}>{t.icon}<span>{t.label}</span></NavLink>)}</div>}
+      </div>:<NavLink key={n.to} to={n.to} end={n.to==='/'} onClick={()=>setOpen(false)}><n.icon size={19} strokeWidth={1.8}/><span>{n.label}</span></NavLink>)}</nav>
+      <div className="sidebar-bottom"><SessionControl/></div>
+    </aside>
+    <main className="content" key={location.pathname}>
+      <AttendanceSyncProvider mode={info.mode} enabled={can('attendance')&&['/','/conversas'].includes(location.pathname)}>
+        <Routes>
+          {visible.map(n=><Route key={n.to} path={n.to} element={pages[n.to]}/>)}
+          {traffic.map(t=><Route key={t.path} path={t.path} element={t.page}/>)}
+          <Route path="*" element={first?<Navigate to={first} replace/>:<section className="panel"><h2>Nenhuma área liberada</h2><p>Peça ao administrador do CRM para liberar as funções do seu login.</p></section>}/>
+        </Routes>
+      </AttendanceSyncProvider>
+    </main>
+  </div>;
 }

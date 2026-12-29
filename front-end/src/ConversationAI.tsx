@@ -1,3 +1,4 @@
+import {useAccess} from './Auth';
 import {useEffect,useRef,useState} from 'react';
 import {date,labels,title} from './analysis-format';
 import {AnalysisExport} from './AnalysisExport';
@@ -64,6 +65,7 @@ export default function AnalysisWindow({chatId,label,period,close,saved}:Analyze
 }
 
 function Results({jobId,back,clientName}:{jobId:string;back:()=>void;clientName?:string}){
+ const {can}=useAccess();
  const [search,setSearch]=useState(clientName??'');
  const [page,setPage]=useState(0),[filter,setFilter]=useState<AiFilter|undefined>(clientName?undefined:'all');
  const query=useQuery({queryKey:['ai-job',jobId,filter,page,search],retry:1,
@@ -75,7 +77,7 @@ function Results({jobId,back,clientName}:{jobId:string;back:()=>void;clientName?
  return <div className="ai-body ai-results"><div className="ai-row"><button onClick={back}><ArrowLeft size={15}/> Voltar</button>
   {job&&!isBusy(job)&&result&&(job.period?job.done>0:!!result.items[0]?.result)&&
    <AnalysisExport job={job} individual={job.period?undefined:result.items[0]}/>}
-  {job&&isBusy(job)&&<button disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancelar análise</button>}</div>
+  {job&&isBusy(job)&&can(job.period?'aiPeriodCreate':'aiSingleCreate')&&<button disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancelar análise</button>}</div>
   {query.isError&&<p role="alert">Falha ao consultar a análise. <button onClick={()=>void query.refetch()}>Atualizar</button></p>}
   {cancel.error&&job&&isBusy(job)&&<p role="alert">Não foi possível cancelar. Tente novamente.</p>}
   {query.isPending&&<p>Carregando análise…</p>}
@@ -83,7 +85,7 @@ function Results({jobId,back,clientName}:{jobId:string;back:()=>void;clientName?
    <div className="ai-run" role="status"><b>{job.period?title(job.period)+' · ':''}{labels[job.state]}</b>
     <span>{job.period?job.done+' de '+job.total+' processadas · ':''}{!job.cost&&s.reused?'Resultado reutilizado':usd(job.cost)+' estimados'}</span>
     {isBusy(job)&&(result.enabled?<><progress value={job.done} max={job.total}/><small>Você pode fechar e acompanhar em Análises recentes.</small></>:
-     <small>A integração está desativada. Você pode cancelar ou aguardar a reativação.</small>)}
+     <small>A integração está desativada.</small>)}
     {job.note&&<span>{job.note}</span>}
    </div>
    {job.period&&<>
@@ -99,7 +101,7 @@ function Results({jobId,back,clientName}:{jobId:string;back:()=>void;clientName?
    {result.items.map(row=>{
     const body=row.result?<Detail value={row.result} partial={row.partial}/>:<p className="ai-warning">{row.issue}</p>;
     return job.period?<details className="ai-item" key={row.chatId}><summary><b>{row.label}</b><span>{row.result?row.result.service+' · '+row.result.stage:'Sem análise'}</span></summary>
-      {body}<div className="ai-row ai-case-links"><Link to={'/leads?'+new URLSearchParams({chat:row.chatId})}>Abrir ficha do lead</Link>{row.result&&<AnalysisExport job={job} individual={row}/>}</div></details>:<div key={row.chatId}>{body}</div>;
+      {body}<div className="ai-row ai-case-links">{can('leads')&&<Link to={'/leads?'+new URLSearchParams({chat:row.chatId})}>Abrir ficha do lead</Link>}{row.result&&<AnalysisExport job={job} individual={row}/>}</div></details>:<div key={row.chatId}>{body}</div>;
    })}
    {!result.matches&&job.done>0&&<p>{!search&&filter==='all'&&!s.analyzed?'Veja os motivos em Sem análise.':'Nenhuma conversa neste filtro.'}</p>}
    {result.matches>aiPageSize&&<div className="ai-paging"><button aria-label="Anterior" disabled={page===0} onClick={()=>setPage(page-1)}><ChevronLeft size={16}/></button>

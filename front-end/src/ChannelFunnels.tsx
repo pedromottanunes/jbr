@@ -2,6 +2,7 @@ import {useState,type CSSProperties,type ReactNode} from 'react';
 import {keepPreviousData,useQuery} from '@tanstack/react-query';
 import {ArrowDown,ArrowUpRight,CheckCheck,ChevronDown,Globe2,Info,LoaderCircle,MessageCircle,MessagesSquare,MousePointer2,Reply,Target,Trophy,type LucideIcon} from 'lucide-react';
 import type {FunnelResult} from '../../shared/funnel';
+import {useAccess} from './Auth';
 import type {MetaDashboard} from '../../shared/meta';
 import type {Period} from '../../shared/period';
 import {getJson} from './api';
@@ -44,8 +45,9 @@ function Method({steps,children}:{steps:Step[];children:ReactNode}) {
 }
 
 export function ChannelFunnels({data,period,enabled,refreshing=false}:{data:FunnelResult|undefined;period:Period;enabled:boolean;refreshing?:boolean}) {
+ const {can}=useAccess(),showGoogle=can('google'),showMeta=can('meta');
  const [account,setAccount]=useState('');
- const query=useQuery({queryKey:['meta-detail',period.start,period.end,account],enabled,queryFn:({signal})=>getJson<MetaDashboard>('/meta/detail?'+new URLSearchParams({...period,account}),signal),staleTime:60_000,placeholderData:keepPreviousData});
+ const query=useQuery({queryKey:['meta-detail',period.start,period.end,account],enabled:enabled&&showMeta,queryFn:({signal})=>getJson<MetaDashboard>('/meta/detail?'+new URLSearchParams({...period,account}),signal),staleTime:60_000,placeholderData:keepPreviousData});
  const meta=query.isPlaceholderData?undefined:query.data;
  const current=data?.period.start===period.start&&data.period.end===period.end?data:undefined;
  const total=meta?.available?meta.total:null,sales=metaFunnelSales(current,meta,account);
@@ -66,20 +68,20 @@ export function ChannelFunnels({data,period,enabled,refreshing=false}:{data:Funn
  ];
  const metaStatus=!enabled?'Integração indisponível':query.error?'Falha na atualização':query.isFetching?'Atualizando':!meta?.available?'Coleta incompleta':meta.stale?'Dados em cache':meta.needsSync?'Detalhes em análise':'Dados disponíveis';
  const googleStatus=refreshing?'Atualizando':!current?.ads.available?'Google indisponível':current.metrics.missingMessages>0?'Histórico parcial':'Google Ads + CRM';
- return <div className="channel-funnels" aria-label="Funis por canal">
-  <section className="panel channel-funnel channel-google" aria-labelledby="google-funnel-title" aria-busy={googleLoading}>
+ return <div className="channel-funnels" aria-label="Funis por canal" style={showGoogle&&showMeta?undefined:{gridTemplateColumns:"1fr"}}>
+  {showGoogle&&<section className="panel channel-funnel channel-google" aria-labelledby="google-funnel-title" aria-busy={googleLoading}>
    <header className="channel-funnel-heading"><h2 id="google-funnel-title"><GoogleAdsMark/> Funil Google</h2><span className="channel-rule"><CheckCheck size={13}/> CTA do site = Google</span></header>
    <div className="channel-journey"><span>Anúncio</span><ArrowUpRight size={12}/><span>Site</span><ArrowUpRight size={12}/><span>Atendimento</span><span className="channel-update" role="status" title="Indicadores calculados com as primeiras mensagens e respostas disponíveis no CRM.">{refreshing&&<LoaderCircle size={12} className="channel-spinner"/>}{googleStatus}</span></div>
    <ChannelSteps steps={google} loading={googleLoading}/>
    <Sale value={current?.metrics.siteWonObserved??null} loading={googleLoading} context="Etiqueta nos leads com CTA · sem data de venda"/>
    <Method steps={google}><p>Venda OK conta contatos com CTA no período e essa etiqueta no histórico coletado, mesmo sem resposta humana disponível. Não comprova fechamento dentro do período. Cada contato conta uma vez. O funil de entradas abaixo considera apenas a primeira entrada conhecida; aqui também entram retornos com um novo CTA.</p><p>A classificação Google segue a regra comercial da JBR. Não identifica tecnicamente qual anúncio trouxe cada contato. Os totais do Google e os contatos do CRM usam critérios diferentes; não calculamos uma taxa de conversão individual entre essas fontes.</p></Method>
-  </section>
-  <section className="panel channel-funnel channel-meta" aria-labelledby="meta-funnel-title" aria-busy={metaLoading}>
+  </section>}
+  {showMeta&&<section className="panel channel-funnel channel-meta" aria-labelledby="meta-funnel-title" aria-busy={metaLoading}>
    <header className="channel-funnel-heading"><h2 id="meta-funnel-title"><MetaMark/> Funil Meta</h2><select aria-label="Conta do funil Meta" value={account} onChange={e=>setAccount(e.target.value)}><option value="">Todas as contas</option>{query.data?.accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></header>
    <div className="channel-journey"><span>Anúncio</span><ArrowUpRight size={12}/><span>Conversa</span><ArrowUpRight size={12}/><span>Interação</span><span className={`channel-update${query.error?' has-error':''}`} role="status">{query.isFetching&&<LoaderCircle size={12} className="channel-spinner"/>}{metaStatus}</span></div>
    <ChannelSteps steps={metaSteps} loading={metaLoading}/>
    <Sale value={sales?.won??null} loading={metaLoading||googleLoading} context={sales?`Em ${number(sales.leads)} contatos vinculados · cobertura parcial`:'Aguardando vínculo entre contato e anúncio'}/>
    <Method steps={metaSteps}><p>As etapas da Meta são métricas agregadas de publicidade, com atribuição pela data da impressão e regras da plataforma. Não comprovam que as mesmas pessoas percorreram todas as etapas. O relatório de mensagens pode incluir outros destinos além do WhatsApp, conforme os anúncios das contas selecionadas.</p><p>Venda OK cruza referências de anúncios na abertura das conversas do Umbler com anúncios da conta e do período selecionados. Cada contato conta uma única vez, mesmo com vários anúncios. Contatos com CTA do site ficam no Google. Sem vínculo verificável, o valor fica indisponível; a cobertura histórica pode ser parcial.</p><p>A etiqueta foi observada no histórico e não informa a data da venda. Não calculamos uma taxa de fechamento entre ações da Meta e contatos do Umbler.</p></Method>
-  </section>
+  </section>}
  </div>;
 }
