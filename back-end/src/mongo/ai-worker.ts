@@ -5,7 +5,7 @@ import {PersistentReadGate} from './provider-gate.js';
 import {checkSignal,pause} from './cancellation.js';
 import {aiEnabled,AnalysisError,costMicros,fingerprint,monthlyLimit,payload,readLines,recordAssessment,requestAnalysis,requestExecutive,summaryPayload} from '../conversation-ai.js';
 import {type Assessment} from '../../../shared/conversation-ai.js';
-import {aiOrg,budgetId,prepareAi} from './ai-routes.js';
+import {aiOrg,budgetId,prepareAi,available} from './ai-routes.js';
 import {protectSecret,readSecret} from './secrets.js';
 import {digest,viewGeneration} from './datasets.js';
 
@@ -22,14 +22,14 @@ export async function runAiOnce(ctx:MongoContext,options:Options={}){
  await prepareAi(ctx);
  const jobs=ctx.collection('ai_jobs'),cases=ctx.collection('ai_cases');
  const now=new Date();
- const job=await jobs.findOne({active:true,nextAt:{$lte:now},expiresAt:{$gt:now}},{sort:{priority:-1,createdAt:1},
-  projection:{org:1,period:1,since:1,until:1,done:1,stats:1,total:1,attempts:1,expiresAt:1,chatId:{$arrayElemAt:['$ids','$done']}}});
+ const job=await jobs.findOne({active:true,nextAt:{$lte:now},...available()},{sort:{priority:-1,createdAt:1},
+  projection:{org:1,period:1,since:1,until:1,done:1,stats:1,total:1,attempts:1,chatId:{$arrayElemAt:['$ids','$done']}}});
  if(!job)return false;
  const held=await ctx.lease(lane);
  if(!held)return false;
  const owner:string=held;
  const pos=job.done,chatId=job.chatId,org=job.org;
- const match={_id:job._id,done:pos,active:true,expiresAt:{$gt:now}};
+ const match={_id:job._id,done:pos,active:true,...available()};
  const guard=async()=>{
   checkSignal(signal);
   if(!aiEnabled()||!await ctx.renew(lane,owner)||!await jobs.findOne(match,{projection:{_id:1}}))throw new Error('Interrompido');
@@ -71,7 +71,7 @@ export async function runAiOnce(ctx:MongoContext,options:Options={}){
   let executive:string|undefined,note='';
   try{
    await guard();
-   const cached=await jobs.findOne({org,summaryKey,executive:{$exists:true},expiresAt:{$gt:new Date()}},{projection:{executive:1}});
+   const cached=await jobs.findOne({org,summaryKey,executive:{$exists:true},...available()},{projection:{executive:1}});
    if(cached)executive=cached.executive;
    else{
     const result=await paid(body,()=>requestExecutive(body,signal,options.fetcher));
@@ -92,7 +92,7 @@ export async function runAiOnce(ctx:MongoContext,options:Options={}){
   else stats.failed++;
   const summarize=finished&&!!job.period&&stats.analyzed>1;
   const row={job:job._id,org,pos,chatId,partial,issue:out.issue,data:result?protectSecret(JSON.stringify(result),true):undefined,
-   fingerprint:out.fingerprint,expiresAt:job.expiresAt,issues:!result,high:result?.interest==='Alto',
+   fingerprint:out.fingerprint,issues:!result,high:result?.interest==='Alto',
    proposals:result?.stage==='Proposta',recoverable:result?.recovery==='Alto'};
   await ctx.transaction(async session=>{
    const updated=await jobs.updateOne(match,{$set:{stats,done:pos+1,attempts:0,nextAt:new Date(),active:!finished||summarize,
@@ -126,7 +126,7 @@ export async function runAiOnce(ctx:MongoContext,options:Options={}){
   const {lines,partial}=source;
   if(!lines.some(m=>m.actor==='Cliente'))return commit({empty:true,issue:'Sem texto do cliente disponível para análise.'});
   const body=payload(lines,partial),key=fingerprint(chatId,body,lines);
-  const cached=await cases.findOne({fingerprint:key,org,expiresAt:{$gt:new Date()}},{projection:{data:1}});
+  const cached=await cases.findOne({fingerprint:key,org,...available()},{projection:{data:1}});
   if(cached)return commit({result:JSON.parse(protectSecret(cached.data,false)),fingerprint:key,reused:true,partial});
   const result=await paid(body,()=>requestAnalysis(body,lines,signal,options.fetcher));
   return commit({result,partial,fingerprint:key});

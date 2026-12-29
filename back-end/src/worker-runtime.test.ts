@@ -6,10 +6,16 @@ import {buildApp} from './app.js';
 afterEach(()=>vi.unstubAllEnvs());
 it('starts one embedded worker after listening and waits for it to stop on shutdown',async()=>{
  vi.stubEnv('NODE_ENV','test');vi.stubEnv('HOST','127.0.0.1');vi.stubEnv('EMBEDDED_WORKER','true');
- const ctx={collection:(name:string)=>name==='schema_migrations'?{findOne:async()=>({version:2})}:{}} as unknown as MongoContext;
+ vi.stubEnv('AI_ANALYSIS_ENABLED','false');
+ const indexes=vi.fn(async()=>{}),migrate=vi.fn(async()=>{});
+ const ctx={collection:(name:string)=>name==='schema_migrations'?{findOne:async()=>({version:2})}:
+  ['ai_jobs','ai_cases'].includes(name)?{createIndexes:indexes,updateMany:migrate}:{}} as unknown as MongoContext;
  const app=buildApp({mode:'mongo',mongo:ctx});
  await app.ready();expect(worker.started).toBe(0);
  await app.listen({port:0,host:'127.0.0.1'});
+ expect(indexes).toHaveBeenCalledTimes(2);
+ expect(migrate).toHaveBeenCalledTimes(2);
+ expect(migrate).toHaveBeenCalledWith({expiresAt:{$gt:expect.any(Date)}},{$unset:{expiresAt:''}});
  expect(worker.started).toBe(1);expect(worker.stopped).toBe(0);
  await app.close();expect(worker.stopped).toBe(1);
 });

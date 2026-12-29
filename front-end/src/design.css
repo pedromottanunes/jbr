@@ -23,7 +23,7 @@ button:disabled{cursor:default}
 .brand img{width:154px}
 .brand .brand-product{display:flex;align-items:center;gap:8px;margin-top:8px;color:#bac9df;font-size:10px;font-weight:800;letter-spacing:.17em}
 .brand-product i{width:3px;height:3px;display:block;border-radius:50%;background:#dce85c}
-.sidebar nav{gap:6px;padding:24px 12px}
+.sidebar nav{gap:6px;padding:24px 12px;min-height:0;overflow-y:auto;scrollbar-width:thin}
 .sidebar nav a{padding:12px 14px;gap:12px;border-radius:9px;font-size:13px;font-weight:600;color:#b8c8e1;position:relative}
 .sidebar nav a svg{color:#9eb4d3}
 .sidebar nav a:hover{color:white;background:#ffffff0c}

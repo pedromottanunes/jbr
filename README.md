@@ -35,7 +35,9 @@ Para o Render, a **Root Directory deve continuar vazia** (raiz do repositório).
 
 Em Leads, o botão de cada atendimento analisa o histórico em texto. Em Conversas e Relatórios, o botão no topo analisa as conversas do período e reúne os resultados. O recurso é opcional e usa a DeepSeek pelo backend. Veja [ativação e limites no Render](RENDER.md#análise-de-conversas-com-a-deepseek).
 
-Após o build, `npm run verify:conversation-ai` testa autenticação, intervalo, custos e retomada com um MongoDB temporário e respostas simuladas. Requer `mongod` no PATH ou `MONGOD_BINARY` apontando para o executável local.
+**Análises IA** (`/analises-ia`) reúne os resultados da organização, inclusive quando novas análises estão desativadas. Filtre pela data de criação em Brasília, escolha o tipo ou busque um cliente por nome ou telefone. Ao abrir um período pela busca, a lista mostra os atendimentos correspondentes e os indicadores continuam representando o período inteiro. **Comparar períodos** coloca dois resultados concluídos lado a lado. Abrir, comparar e baixar os PDFs do resumo, do atendimento ou da comparação usa os resultados salvos, sem chamar a DeepSeek.
+
+Após o build, `npm run verify:conversation-ai` testa autenticação, migração do histórico, paginação, filtros, intervalo, custos e retomada com um MongoDB temporário e respostas simuladas. Requer `mongod` no PATH ou `MONGOD_BINARY` apontando para o executável local.
 
 ## Diagnósticos com evidências
 

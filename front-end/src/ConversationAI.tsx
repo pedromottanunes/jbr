@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
+import {date,labels,title} from './analysis-format';
+import {AnalysisExport} from './AnalysisExport';
 import type {AnalyzeProps} from './AnalyzeButton';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {ChevronRight,ChevronLeft,Copy,Sparkles,X,ArrowLeft} from 'lucide-react';
@@ -6,20 +8,17 @@ import {Link} from 'react-router-dom';
 import {ApiError,getJson,sendJson,formatNumber} from './api';
 import {type Period,validPeriod} from '../../shared/period';
 import {localDay} from '../../shared/business-hours';
-import {type AnalysisPage,type Assessment,type Preview,type AnalysisJob,type AiFilter,criteria,aiPageSize,isBusy} from '../../shared/conversation-ai';
+import {type AnalysisPage,type Assessment,type Preview,type AnalysisJob,type AiFilter,type HistoryItem,criteria,aiPageSize,isBusy} from '../../shared/conversation-ai';
 
 
 const url='/ai/analyses';
-const date=(v:string)=>new Date(v).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
-const day=(s:string)=>s.split('-').reverse().join('/');
 const usd=(v:number)=>v.toLocaleString('pt-BR',{style:'currency',currency:'USD',maximumFractionDigits:v&&v<.01?4:2});
-const labels={error:'Interrompida',queued:'Na fila',running:'Em andamento',complete:'Concluída',cancelled:'Cancelada'};
-const title=(p:Period)=>day(p.start)+' a '+day(p.end);
 const defaultDates=()=>({start:localDay(Date.now()-6*86400000),end:localDay(Date.now())});
-export default function AnalysisWindow({chatId,label,period,close}:AnalyzeProps&{close:()=>void}){
+export default function AnalysisWindow({chatId,label,period,close,saved}:AnalyzeProps&{close:()=>void;saved?:{item:HistoryItem;q:string}}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [range,setRange]=useState(period??defaultDates);
- const [id,show]=useState('');
+ const [id,show]=useState(saved?.item.job.id??'');
+ const individual=saved?!saved.item.job.period:!!chatId;
  const client=useQueryClient(),today=localDay(Date.now());
  const scope=chatId?{chatId}:range;
  const valid=!!chatId||validPeriod(range)&&range.end<=today;
@@ -27,7 +26,7 @@ export default function AnalysisWindow({chatId,label,period,close}:AnalyzeProps&
   queryFn:({signal})=>getJson<Preview>(url+'?'+new URLSearchParams(chatId?{chatId}:range),signal)});
  const preview=query.data;
  const start=useMutation({mutationFn:()=>sendJson<AnalysisJob>(url,'POST',{...scope,count:preview?.count,selection:preview?.selection,confirmed:true}),
-  onSuccess:j=>{show(j.id);void client.invalidateQueries({queryKey:['ai-preview']});},
+  onSuccess:j=>{show(j.id);void client.invalidateQueries({queryKey:['ai-history']});void client.invalidateQueries({queryKey:['ai-preview']});},
   onError:()=>void query.refetch()});
  useEffect(()=>{
   const el=dialog.current!;
@@ -37,9 +36,9 @@ export default function AnalysisWindow({chatId,label,period,close}:AnalyzeProps&
  const live=preview?.recent.find(j=>isBusy(j)&&(chatId||j.period?.start===range.start&&j.period.end===range.end));
  return <dialog ref={dialog} aria-labelledby="ai-title" className={'ai-dialog'+(id?' ai-wide':'')}
   onCancel={e=>{e.preventDefault();close();}} onClick={e=>e.stopPropagation()}>
-  <header className="ai-header"><Sparkles size={24}/><div><h2 id="ai-title">{chatId?'Análise da conversa':'Análise por período'}</h2>
-  <small>{label||'Conversas da Umbler · Horário de Brasília'}</small></div><button aria-label="Fechar análise" onClick={close}><X size={21}/></button></header>
-  {id?<Results jobId={id} back={()=>{show('');start.reset();void client.invalidateQueries({queryKey:['ai-preview']});}}/>:<div className="ai-body">
+  <header className="ai-header"><Sparkles size={24}/><div><h2 id="ai-title">{individual?'Análise da conversa':'Análise por período'}</h2>
+  <small>{saved?[saved.item.label,'Criada em '+date(saved.item.job.createdAt)].filter(Boolean).join(' · '):label||'Conversas da Umbler · Horário de Brasília'}</small></div><button aria-label="Fechar análise" onClick={close}><X size={21}/></button></header>
+  {id?<Results jobId={id} clientName={saved?.item.job.period?saved.q:''} back={saved?close:()=>{show('');start.reset();void client.invalidateQueries({queryKey:['ai-preview']});}}/>:<div className="ai-body">
    {!chatId&&<div className="ai-dates">{(['start','end'] as const).map(k=><label key={k}>{k==='start'?'De':'Até'}
     <input type="date" value={range[k]} max={today} disabled={start.isPending}
      onChange={e=>{start.reset();setRange({...range,[k]:e.target.value});}}/></label>)}</div>}
@@ -64,15 +63,18 @@ export default function AnalysisWindow({chatId,label,period,close}:AnalyzeProps&
  </dialog>;
 }
 
-function Results({jobId,back}:{jobId:string;back:()=>void}){
- const [page,setPage]=useState(0),[filter,setFilter]=useState<AiFilter>('all');
- const query=useQuery({queryKey:['ai-job',jobId,filter,page],retry:1,
-  queryFn:({signal})=>getJson<AnalysisPage>(url+'/'+jobId+'?page='+page+'&filter='+filter,signal),
+function Results({jobId,back,clientName}:{jobId:string;back:()=>void;clientName?:string}){
+ const [search,setSearch]=useState(clientName??'');
+ const [page,setPage]=useState(0),[filter,setFilter]=useState<AiFilter|undefined>(clientName?undefined:'all');
+ const query=useQuery({queryKey:['ai-job',jobId,filter,page,search],retry:1,
+  queryFn:({signal})=>getJson<AnalysisPage>(url+'/'+jobId+'?'+new URLSearchParams({page:String(page),...(filter?{filter}:{}),...(search?{q:search}:{})}),signal),
   refetchInterval:q=>q.state.status==='success'&&q.state.data?.enabled&&isBusy(q.state.data.job)?4000:false});
  const cancel=useMutation({mutationFn:()=>sendJson(url+'/'+jobId+'/cancel','POST',{}),onSettled:()=>void query.refetch()});
  const result=query.data,job=result?.job,s=job?.stats;
  const change=(f:AiFilter)=>{setFilter(f);setPage(0);};
  return <div className="ai-body ai-results"><div className="ai-row"><button onClick={back}><ArrowLeft size={15}/> Voltar</button>
+  {job&&!isBusy(job)&&result&&(job.period?job.done>0:!!result.items[0]?.result)&&
+   <AnalysisExport job={job} individual={job.period?undefined:result.items[0]}/>}
   {job&&isBusy(job)&&<button disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancelar análise</button>}</div>
   {query.isError&&<p role="alert">Falha ao consultar a análise. <button onClick={()=>void query.refetch()}>Atualizar</button></p>}
   {cancel.error&&job&&isBusy(job)&&<p role="alert">Não foi possível cancelar. Tente novamente.</p>}
@@ -92,12 +94,14 @@ function Results({jobId,back}:{jobId:string;back:()=>void}){
     {job.executive&&<section className="ai-insight"><b>Resumo do período</b><p>{job.executive.insight}</p><p><strong>Próximo passo</strong> · {job.executive.action}</p></section>}
     {s.analyzed>0&&<Overview stats={s}/>}
    </>}
+   {search&&<div className="ai-row ai-client-filter"><span>Lista filtrada por <b>{search}</b>. Indicadores do período completo.</span>
+    <button onClick={()=>{setSearch('');change('all');}}>Ver todas</button></div>}
    {result.items.map(row=>{
     const body=row.result?<Detail value={row.result} partial={row.partial}/>:<p className="ai-warning">{row.issue}</p>;
     return job.period?<details className="ai-item" key={row.chatId}><summary><b>{row.label}</b><span>{row.result?row.result.service+' · '+row.result.stage:'Sem análise'}</span></summary>
-      {body}<Link to={'/leads?'+new URLSearchParams({chat:row.chatId})}>Abrir ficha do lead</Link></details>:<div key={row.chatId}>{body}</div>;
+      {body}<div className="ai-row ai-case-links"><Link to={'/leads?'+new URLSearchParams({chat:row.chatId})}>Abrir ficha do lead</Link>{row.result&&<AnalysisExport job={job} individual={row}/>}</div></details>:<div key={row.chatId}>{body}</div>;
    })}
-   {!result.matches&&job.done>0&&<p>{filter==='all'&&!s.analyzed?'Veja os motivos em Sem análise.':'Nenhuma conversa neste filtro.'}</p>}
+   {!result.matches&&job.done>0&&<p>{!search&&filter==='all'&&!s.analyzed?'Veja os motivos em Sem análise.':'Nenhuma conversa neste filtro.'}</p>}
    {result.matches>aiPageSize&&<div className="ai-paging"><button aria-label="Anterior" disabled={page===0} onClick={()=>setPage(page-1)}><ChevronLeft size={16}/></button>
     {page+1} de {Math.ceil(result.matches/aiPageSize)}<button aria-label="Próxima" disabled={(page+1)*aiPageSize>=result.matches} onClick={()=>setPage(page+1)}><ChevronRight size={16}/></button></div>}
   </>}

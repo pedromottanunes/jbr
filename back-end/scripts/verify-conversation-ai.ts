@@ -5,6 +5,7 @@ import {buildApp} from '../src/app.js';
 import {hashPassword} from '../src/auth.js';
 import {storeSecret} from '../src/mongo/secrets.js';
 import {runAiOnce} from '../src/mongo/ai-worker.js';
+import {emptyStats} from '../../shared/conversation-ai.js';
 import {localReplica} from './local-replica.js';
 
 const origin='https://crm.test',username='test-admin',password=randomUUID();
@@ -21,8 +22,17 @@ await localReplica(async ctx=>{
  await ctx.collection('integration_state').insertOne({_id:'organizationId',value:'org'});
  await ctx.collection('data_revisions').insertOne({_id:'umbler',generation:'new'});
  await storeSecret(ctx,'umbler-token','test-only');
+ const jobs=ctx.collection('ai_jobs'),cases=ctx.collection('ai_cases');
+ for(const collection of [jobs,cases])await collection.createIndex({expiresAt:1},{expireAfterSeconds:0});
+ const future=new Date(Date.now()+86400000);
+ const old=Array.from({length:12},(_,i)=>({_id:randomUUID(),scope:'org:a',org:'org',active:false,state:'complete',priority:1,
+  createdAt:new Date(Date.parse(since)-i*60000),expiresAt:future,stats:{...emptyStats(),empty:1},cost:0,note:'',total:1,done:1}));
+ const foreign={...old[0],_id:randomUUID(),org:'other',scope:'other:a'};
+ await jobs.insertMany([...old,foreign]);
+ await cases.insertMany(old.map(r=>({job:r._id,chatId:r.scope,org:r.org,pos:0,expiresAt:future,issue:'Sem texto',issues:true})));
+ await ctx.collection('contacts').insertOne({generation:'new',id:'lead-a',label:'Maria José',search:'maria jose',phone:'(11) 90000-0000'});
  for(const id of ['org:a','org:b','org:private','org:outside','org:stale','other:a']){
-  await ctx.collection('conversations').insertOne({generation:'new',id,label:'Maria'});
+  await ctx.collection('conversations').insertOne({generation:'new',id,label:'Maria',contact_id:id==='org:a'?'lead-a':'lead-b'});
   await ctx.collection('messages').insertOne({generation:id==='org:stale'?'old':'new',chat_id:id,
    private:id==='org:private'?1:0,at:id==='org:outside'?until:since});
  }
@@ -53,6 +63,7 @@ await localReplica(async ctx=>{
  const app=buildApp({mongo:ctx});
  try{
   assert.equal((await app.inject({url:path+'?chatId=org:a'})).statusCode,401);
+  assert.equal((await app.inject({url:'/api/v1/ai/history'})).statusCode,401);
   const login=await app.inject({method:'POST',url:'/api/v1/auth/login',headers:{origin},payload:{username,password}});
   assert.equal(login.statusCode,200);
   const headers={origin,cookie:login.cookies[0].name+'='+login.cookies[0].value};
@@ -61,6 +72,27 @@ await localReplica(async ctx=>{
    assert.equal(res.statusCode,expected,res.body);
    return res.json();
   }
+  async function history(params='',expected=200){
+   const res=await app.inject({url:'/api/v1/ai/history?'+params,headers});
+   assert.equal(res.statusCode,expected,res.body);
+   return res.json();
+  }
+  process.env.AI_ANALYSIS_ENABLED='false';
+  const first=await history('type=single');
+  assert.equal(first.total,12);assert.equal(first.items.length,10);assert.equal(first.enabled,false);
+  assert.equal(first.items[0].label,'Maria');
+  assert.equal((await history('page=1')).items[1].job.id,old[11]._id);
+  assert.equal((await history('from='+day+'&to='+day)).total,1);
+  assert.equal((await history('to=2026-05-14')).total,11);
+  await history('from=2026-05-15&to=2026-05-14',400);
+  await history('from=2026-02-30',400);
+  assert.equal((await history('q=JOS%C3%89')).total,12);
+  assert.equal((await history('q=11900000000')).total,12);
+  assert.equal((await history('q=.*')).total,0);
+  assert.equal((await api('/'+old[11]._id)).items[0].issue,'Sem texto');
+  await api('/'+foreign._id,undefined,404);
+  for(const collection of [jobs,cases])assert.equal(await collection.countDocuments({expiresAt:{$exists:true}}),0);
+  process.env.AI_ANALYSIS_ENABLED='true';
   await api('?chatId=other:a',undefined,400);
   const preview=await api('?start='+day+'&end='+day);
   assert.equal(preview.count,2);assert.equal(reads,0);
@@ -76,6 +108,19 @@ await localReplica(async ctx=>{
   const cached=await api('',request,202);
   for(let i=0;i<3;i++)await once();
   assert.equal((await api('/'+cached.id)).job.stats.reused,2);
+  const archive=await history('type=period&q=jose');
+  assert.equal(archive.total,2);
+  assert.doesNotMatch(JSON.stringify(archive),/parcelamento|executive|requestedBy|scope|org:a/);
+  const byName=await api('/'+job.id+'?q=jose');
+  assert.equal(byName.matches,1);assert.equal(byName.items[0].chatId,'org:a');
+  assert.equal(byName.job.stats.analyzed,2);
+  assert.deepEqual(result.items.map((row:{numberInJob:number})=>row.numberInJob),[1,2]);
+  assert.equal(byName.items[0].numberInJob,1);
+  assert.equal((await api('/'+job.id+'?q=jose&filter=high')).matches,1);
+  assert.equal((await api('/'+job.id+'?q=jose&filter=issues')).matches,0);
+  assert.equal((await api('/'+job.id+'?q=jose&filter=all')).matches,1);
+  assert.equal((await api('/'+old[0]._id+'?filter=all')).matches,1);
+  for(const collection of [jobs,cases])assert.equal(await collection.countDocuments({expiresAt:{$exists:true}}),0);
   assert.equal(calls,3);
   const input={...single,confirmed:true,count:1,selection:(await api('?chatId=org:a')).selection};
   const usage=async()=>(await ctx.collection('ai_usage').findOne({}))?.micros;
@@ -100,6 +145,6 @@ await localReplica(async ctx=>{
   const cancelled=await api('',input,202);
   await api('/'+cancelled.id+'/cancel',{});
   assert.equal(await once(),false);
-  console.log('OK: autenticação, período, privacidade, cache, custo, cancelamento e reinício da fila de IA.');
+  console.log('OK: histórico, migração de registros, filtros, autenticação, período, privacidade, cache, custo, cancelamento e reinício da fila de IA.');
  }finally{await app.close();}
 });

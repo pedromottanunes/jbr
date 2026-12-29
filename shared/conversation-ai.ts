@@ -25,10 +25,14 @@ export type AnalysisJob={
  id:string;period?:Period;createdAt:string;total:number;done:number;stats:AiStats;
  state:'queued'|'running'|'complete'|'cancelled'|'error';note:string;cost:number;
 };
-export type AnalysisRow={chatId:string;label:string;partial:boolean;issue?:string;result?:Assessment};
+export type AnalysisRow={numberInJob:number;chatId:string;label:string;partial:boolean;issue?:string;result?:Assessment};
 export type AnalysisPage={enabled:boolean;job:AnalysisJob;items:AnalysisRow[];matches:number};
 export type Preview={enabled:boolean;selection:string;count:number;estimate:number;monthlyLimit:number;spent:number;recent:AnalysisJob[]};
 export const filters=['all','high','recoverable','proposals','issues'] as const;
 export type AiFilter=typeof filters[number];
 export const isBusy=(job:AnalysisJob)=>job.state==='queued'||job.state==='running';
 export const aiPageSize=10;
+export const historyTypes=['all','period','single'] as const;
+export type HistoryType=typeof historyTypes[number];
+export type HistoryItem={job:AnalysisJob;label?:string};
+export type AnalysisHistory={items:HistoryItem[];total:number;enabled:boolean};
