@@ -1,7 +1,8 @@
 import {ReadGate} from './read-transport.js';
-import {metaAccounts,type MetaMetrics,type MetaRow} from '../../../shared/meta.js';
+import {metaAccounts,metaCardAccountId,type MetaMetrics,type MetaRow} from '../../../shared/meta.js';
 import type {Period} from '../../../shared/period.js';
 
+export const graphBase='https://graph.facebook.com/v27.0/';
 const number=(v:unknown)=>Number.isFinite(Number(v))&&Number(v)>=0?Number(v):0;
 const text=(v:unknown,max=500)=>typeof v==='string'?v.slice(0,max):'';
 function actions(list:any):Record<string,number>{return Object.fromEntries((Array.isArray(list)?list:[]).filter(r=>typeof r.action_type==='string').map(r=>[text(r.action_type,180),Number.isFinite(Number(r.value))?Number(r.value):0]));}
@@ -19,8 +20,21 @@ export class MetaAdsReader {
  async get(path:string,params:Record<string,string>={}){
   if(!/^act_\d+(\/(insights|ads|campaigns|adsets))?$/.test(path)||!metaAccounts.some(a=>path.split('/')[0]==='act_'+a.id))throw new Error('Conta Meta não autorizada.');
   if(++this.requests>180)throw new Error('Limite de chamadas Meta atingido.');
-  const u=new URL('https://graph.facebook.com/v27.0/'+path);for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);
+  const u=new URL(graphBase+path);for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);
   return await this.gate.send(u,{method:'GET',headers:{Authorization:'Bearer '+this.token}},this.token) as any;
+ }
+ async hasPermission(permission:'ads_read'|'ads_management'){
+  const permissions=await this.gate.send(new URL('me/permissions?limit=100',graphBase),
+   {method:'GET',headers:{Authorization:'Bearer '+this.token}},this.token
+  ) as {data?:{permission:string;status:string}[]};
+  if(!Array.isArray(permissions?.data))throw new Error('Resposta de permissões da Meta inválida.');
+  const granted=permissions.data.filter(p=>p.status==='granted').map(p=>p.permission);
+  if(!granted.includes(permission))return false;
+  if(permission==='ads_read')return !granted.includes('ads_management');
+  // Confirm visibility of the only account in scope, without changing a campaign.
+  const account=await this.get('act_'+metaCardAccountId,{fields:'account_id,user_tasks'});
+  return account?.account_id===metaCardAccountId&&
+   (account.user_tasks==null||Array.isArray(account.user_tasks)&&account.user_tasks.some((task:string)=>task==='ADVERTISE'||task==='MANAGE'));
  }
  async pages(path:string,params:Record<string,string>,limit=2500){
   const rows:any[]=[],cursors=new Set<string>();let after='';

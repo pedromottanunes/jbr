@@ -1,13 +1,14 @@
 import {useDebouncedValue} from './useDebouncedValue';
 import { useState, type ReactNode } from 'react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
-import {GoogleAdsMark,HeadingIcon} from './Presentation';
+import {GoogleAdsMark,HeadingIcon,MetaMark} from './Presentation';
 import {Attendance} from './Attendance';
 import {AttendanceSyncBadge} from './AttendanceSync';
 import {DiagnosisReports} from './DiagnosisReports';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { getJson, formatNumber, formatMoney } from './api';
+import { ApiError,getJson,sendJson,formatNumber,formatMoney } from './api';
+import type {MetaAccessCheck,MetaAccessState} from '../../shared/meta';
 
 type Totals={contacts:number;conversations:number;messages:number;conversationsWithMessages:number;googleIndicated:number};
 type Sync={status:string;checkedAt?:string;from?:string;until?:string;completedChats?:number;candidateChats?:number;requests?:number};
@@ -50,4 +51,46 @@ export function ConnectedConversations({status}:{status:Status}) {
 
 export function ConnectedReports({status}:{status:Status}) {return <><DiagnosisReports connected/><details className="panel diagnosis-method"><summary><HeadingIcon label="Cobertura da coleta"/>Cobertura geral do CRM</summary><section className="settings"><dl><dt>Contatos registrados</dt><dd>{formatNumber(status.totals?.contacts??0)}</dd><dt>Eventos registrados</dt><dd>{formatNumber(status.totals?.messages??0)}</dd><dt>Janela de atualização</dt><dd>{date(status.sync?.from)} a {date(status.sync?.until)}</dd><dt>Conversas coletadas na janela</dt><dd>{status.sync?.completedChats??'—'} / {status.sync?.candidateChats??'—'}</dd><dt>Última execução</dt><dd>{stateLabel(status.sync)}</dd></dl><p className="small-note">Cobertura geral da base, independente dos casos selecionados em cada diagnóstico. Qualificação, propostas e vendas ainda não estão consolidadas.</p></section></details></>;}
 
-export function ConnectedSettings({status}:{status:Status}) {return <><Title title="Configurações" status={status}/><section className="panel settings"><h2><HeadingIcon label="Integrações"/>Integrações</h2><dl><dt>Ambiente</dt><dd>Local · dados reais</dd><dt>Banco de dados</dt><dd>{status.mode==='mongo'?'MongoDB Atlas':'SQLite local'}</dd><dt>Umbler Talk</dt><dd>Somente leitura</dd><dt>Última coleta</dt><dd>{date(status.sync?.checkedAt)}</dd><dt>Status</dt><dd>{stateLabel(status.sync)}</dd><dt className="google-brand"><GoogleAdsMark/>Google Ads</dt><dd>{status.googleAds?.connected?'Dados sincronizados':'Aguardando sincronização'}</dd><dt>Sincronização automática</dt><dd>Desativada</dd></dl></section></>;}
+const accessLabel:Record<MetaAccessState,string>={
+ ok:'Permissão confirmada',missing:'Token ausente',invalid:'Confira o formato e use tokens distintos',
+ denied:'Confira o token e as permissões',unavailable:'Verificação indisponível. Tente novamente.'
+};
+
+function MetaAccess(){
+ const check=useMutation({
+  mutationFn:()=>sendJson<MetaAccessCheck>('/meta/verify','POST',{}),
+  retry:false
+ });
+ const result=check.data;
+ const source=result?.readSource==='environment'?'Variável de ambiente':result?.readSource==='atlas'?'MongoDB Atlas':null;
+ return <>
+  <dt className="google-brand"><MetaMark/>Meta Ads</dt>
+  <dd><button type="button" className="quiet-button" disabled={check.isPending} onClick={()=>check.mutate()}>
+   {check.isPending?'Verificando…':'Verificar acessos'}
+  </button></dd>
+  {check.isError&&<dd role="alert" className="meta-access-error">
+   {check.error instanceof ApiError?check.error.message:'Falha na conexão. Tente novamente.'}
+  </dd>}
+  {result&&<>
+   <dt>Leitura de relatórios{source&&<small>{source}</small>}</dt>
+   <dd role="status">{accessLabel[result.read]}</dd>
+   <dt>Gerenciamento · JBR CARTÃO<small>Variável de ambiente</small></dt>
+   <dd role="status">{result.management==='ok'?'Permissão confirmada e conta acessível'
+     :result.management==='missing'?'Aguardando token':accessLabel[result.management]}</dd>
+  </>}
+ </>;
+}
+
+export function ConnectedSettings({status}:{status:Status}){
+ return <><Title title="Configurações" status={status}/>
+  <section className="panel settings"><h2><HeadingIcon label="Integrações"/>Integrações</h2><dl>
+   <dt>Ambiente</dt><dd>{status.mode==='mongo'?'Dados reais':'Local · dados reais'}</dd>
+   <dt>Banco de dados</dt><dd>{status.mode==='mongo'?'MongoDB Atlas':'SQLite local'}</dd>
+   <dt>Umbler Talk</dt><dd>Somente leitura</dd>
+   <dt>Última coleta</dt><dd>{date(status.sync?.checkedAt)}</dd>
+   <dt>Status</dt><dd>{stateLabel(status.sync)}</dd>
+   <dt className="google-brand"><GoogleAdsMark/>Google Ads</dt><dd>{status.googleAds?.connected?'Dados sincronizados':'Aguardando sincronização'}</dd>
+   {status.mode==='mongo'&&<MetaAccess/>}
+   <dt>Sincronização automática</dt><dd>Desativada</dd>
+  </dl></section></>;
+}

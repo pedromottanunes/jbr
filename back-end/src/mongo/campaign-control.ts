@@ -1,7 +1,8 @@
 import type {FastifyInstance,FastifyReply} from 'fastify';
 import type {CampaignChange,CampaignResult} from '../../../shared/contracts.js';
 import {customerId} from '../account-budget.js';
-import {GoogleCampaigns,validCampaignId,validStatus} from '../integrations/google-campaigns.js';
+import {GoogleCampaigns,validCampaignId} from '../integrations/google-campaigns.js';
+import {validStatus,type CampaignService} from '../integrations/campaigns.js';
 import {integrationActionRequired,ProviderReadError} from '../integrations/read-transport.js';
 import type {MongoContext} from './connection.js';
 import {PersistentReadGate} from './provider-gate.js';
@@ -9,25 +10,26 @@ import {mongoGoogleTokens} from './secrets.js';
 import {pause} from './cancellation.js';
 
 type Header={connected:boolean;account?:{id:string}};
-class CampaignError extends Error {
+export class CampaignError extends Error {
   constructor(readonly status:number,message:string){super(message);}
 }
 
-function validChange(body:CampaignChange){
+export function validChange(body:CampaignChange,accountId?:string){
   return body&&typeof body==='object'&&Object.keys(body).length===4&&validStatus(body.status)
-    &&typeof body.customerId==='string'&&/^\d{10}$/.test(body.customerId)
+    &&typeof body.customerId==='string'&&(accountId?body.customerId===accountId:/^\d{10}$/.test(body.customerId))
     &&typeof body.name==='string'&&body.name.length>0&&body.name.length<=512
     &&typeof body.requestId==='string'&&/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i.test(body.requestId);
 }
 
-const uncertain='Não foi possível confirmar a alteração. Confira o status no Google Ads antes de tentar novamente.';
+const uncertain='Não foi possível confirmar a alteração. Confira o status na plataforma antes de tentar novamente.';
 
-async function applyChange(ctx:MongoContext,google:GoogleCampaigns,account:string,id:string,change:CampaignChange,actor:string):Promise<CampaignResult>{
-  if(change.customerId!==account)throw new CampaignError(409,'A conta do Google Ads mudou. Atualize a página.');
-  const before=await google.list(account);
+export async function applyChange(ctx:MongoContext,provider:'google'|'meta',service:CampaignService,account:string,id:string,change:CampaignChange,actor:string):Promise<CampaignResult>{
+  if(change.customerId!==account)throw new CampaignError(409,'A conta de anúncios mudou. Atualize a página.');
+  const before=await service.list(account);
+  if(before.customerId!==account)throw new CampaignError(403,'Conta de anúncios divergente.');
   const campaign=before.campaigns.find(c=>c.id===id);
   if(!campaign||campaign.name!==change.name)throw new CampaignError(409,'A campanha mudou ou ficou indisponível. Confira o status.');
-  const audit=ctx.collection('google_campaign_changes');
+  const audit=ctx.collection(provider+'_campaign_changes');
   const changed=campaign.status!==change.status;
   // A unique request ID prevents applying an old confirmation after a later reversal.
   try{
@@ -41,16 +43,17 @@ async function applyChange(ctx:MongoContext,google:GoogleCampaigns,account:strin
   if(!changed)return {...before,changed};
   let outcome='unconfirmed',after:string|undefined;
   try{
-    try{await google.setStatus(account,id,change.status,{validateOnly:false});}
+    try{await service.setStatus(account,id,change.status,{validateOnly:false});}
     catch(error){
       if(error instanceof ProviderReadError&&[400,401,403,404,429].includes(error.status)){
         outcome='rejected';
-        if(error.status===400||error.status===404)throw new CampaignError(409,'O Google Ads recusou a alteração. Verifique a campanha.');
+        if(error.status===400||error.status===404)throw new CampaignError(409,'A plataforma recusou a alteração. Verifique a campanha.');
         throw error;
       }
       throw new CampaignError(502,uncertain);
     }
-    const refreshed=await google.list(account).catch(()=>{throw new CampaignError(502,uncertain);});
+    const refreshed=await service.list(account).catch(()=>{throw new CampaignError(502,uncertain);});
+    if(refreshed.customerId!==account)throw new CampaignError(502,uncertain);
     after=refreshed.campaigns.find(c=>c.id===id)?.status;
     if(after!==change.status)throw new CampaignError(502,uncertain);
     outcome='confirmed';
@@ -95,6 +98,6 @@ export function registerCampaignControl(app:FastifyInstance,ctx:MongoContext,hea
     // Production validates the session and origin in registerAuth. Development is loopback-only.
     if(!req.headers.origin||(!req.username&&process.env.NODE_ENV==='production'))return reply.code(403).send({message:'Acesso negado.'});
     if(!validCampaignId(req.params.id)||!validChange(req.body))return reply.code(400).send({message:'Dados de campanha inválidos.'});
-    return withGoogle(reply,(google,account)=>applyChange(ctx,google,account,req.params.id,req.body,req.username||'local'));
+    return withGoogle(reply,(google,account)=>applyChange(ctx,'google',google,account,req.params.id,req.body,req.username||'local'));
   });
 }

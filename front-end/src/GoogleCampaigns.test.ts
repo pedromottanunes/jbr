@@ -1,12 +1,12 @@
 import {expect,it} from 'vitest';
-import type {AdRow,GoogleCampaign} from '../../shared/contracts';
-import {campaignRows} from './GoogleCampaigns';
+import type {AdRow,ManagedCampaign} from '../../shared/contracts';
+import {campaignRows} from './CampaignControl';
 
 const historical:AdRow={
   id:'1',name:'Nome antigo',campaign:'Nome antigo',campaignId:'1',group:'',status:'ENABLED',type:'SEARCH',
   impressions:100,clicks:10,conversions:2,spend:30,budget:100
 };
-const current=new Map<string,GoogleCampaign>([
+const current=new Map<string,ManagedCampaign>([
   ['1',{id:'1',name:'Nome atual',status:'PAUSED',type:'SEARCH'}],
   ['2',{id:'2',name:'Outra campanha',status:'PAUSED',type:'SEARCH'}]
 ]);

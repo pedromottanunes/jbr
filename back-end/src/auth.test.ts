@@ -40,6 +40,9 @@ it('requires authentication on CRM reads and mutations while keeping health and 
   for(const url of ['/api/v1/diagnoses','/api/v1/diagnoses/example-v1','/api/v1/historical-report','/api/v1/historical-report/cases','/api/v1/historical-report/cases/example'])expect((await app.inject(url)).statusCode,url).toBe(401);
   for(const url of ['/api/v1/status','/api/v1/overview','/api/v1/ads','/api/v1/leads','/api/v1/contacts','/api/v1/conversations','/api/v1/settings/message-storage','/api/v1/meta/detail?start=2026-11-01&end=2026-11-02','/api/v1/meta/sync'])expect((await app.inject(url)).statusCode,url).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/meta/sync',headers:{origin},payload:{start:'2026-11-01',end:'2026-11-02'}})).statusCode).toBe(401);
+  expect((await app.inject({method:'POST',url:'/api/v1/meta/verify',headers:{origin},payload:{}})).statusCode).toBe(401);
+  expect((await app.inject('/api/v1/meta/campaigns')).statusCode).toBe(401);
+  expect((await app.inject({method:'POST',url:'/api/v1/meta/campaigns/123/status',headers:{origin},payload:{}})).statusCode).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/attendance/ensure',headers:{origin},payload:{start:'2026-11-01',end:'2026-11-02'}})).statusCode).toBe(401);
   expect((await app.inject('/api/v1/ads/campaigns')).statusCode).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/ads/campaigns/123/status',headers:{origin},payload:{}})).statusCode).toBe(401);
@@ -61,6 +64,8 @@ it('persists only a token digest, protects the cookie, rejects CSRF and revokes 
   expect(sessions.createIndex).toHaveBeenCalledWith({expiresAt:1},{expireAfterSeconds:0,name:'session_expiry'});
   expect((await app.inject({url:'/api/v1/auth/session',headers:{cookie}})).json().authenticated).toBe(true);
   for(const headers of [{cookie},{cookie,origin:'https://other.example.com'}]){
+   expect((await app.inject({method:'POST',url:'/api/v1/meta/verify',headers,payload:{}})).statusCode).toBe(403);
+   expect((await app.inject({method:'POST',url:'/api/v1/meta/campaigns/123/status',headers,payload:{}})).statusCode).toBe(403);
    expect((await app.inject({method:'POST',url:'/api/v1/ads/campaigns/123/status',headers,payload:{}})).statusCode).toBe(403);
   }
   expect((await app.inject({method:'POST',url:'/api/v1/auth/logout',headers:{cookie,origin:'https://other.example.com'}})).statusCode).toBe(403);

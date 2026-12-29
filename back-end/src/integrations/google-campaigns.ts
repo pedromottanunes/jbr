@@ -1,9 +1,9 @@
 import {customerId,streamRows} from '../account-budget.js';
 import {GoogleAdsReader} from './google-ads.js';
-import type {CampaignList,CampaignStatus,GoogleCampaign} from '../../../shared/contracts.js';
+import type {CampaignList,CampaignStatus,ManagedCampaign} from '../../../shared/contracts.js';
 
+import {validStatus} from './campaigns.js';
 export const validCampaignId=(id:unknown):id is string=>typeof id==='string'&&/^[1-9]\d{0,18}$/.test(id);
-export const validStatus=(status:unknown):status is CampaignStatus=>status==='ENABLED'||status==='PAUSED';
 
 // No date or metrics here. A paused campaign can have no rows in the selected report.
 const campaignQuery="SELECT customer.id, campaign.id, campaign.name, campaign.status, campaign.primary_status, campaign.advertising_channel_type FROM campaign WHERE campaign.status IN ('ENABLED', 'PAUSED')";
@@ -11,7 +11,7 @@ const campaignQuery="SELECT customer.id, campaign.id, campaign.name, campaign.st
 export class GoogleCampaigns extends GoogleAdsReader {
   async list(account:string):Promise<CampaignList>{
     const id=customerId(account);
-    const campaigns=streamRows(await this.query(id,campaignQuery)).map(({customer,campaign}):GoogleCampaign=>{
+    const campaigns=streamRows(await this.query(id,campaignQuery)).map(({customer,campaign}):ManagedCampaign=>{
       if(customer?.id!==id||!validCampaignId(campaign?.id)||!validStatus(campaign.status)||typeof campaign.name!=='string'){
         throw new Error('Resposta de campanhas inválida.');
       }

@@ -2,7 +2,21 @@
 
 Estado conferido em **27/11/2026**. Escopo: leitura das contas de anúncios do portfólio JBR ANTT. Nenhuma campanha, anúncio, público, orçamento, cobrança ou mensagem foi alterado.
 
-## Recursos configurados
+## Configuração atual do CRM
+
+**Testes e manutenção** — Preserve as contas e campanhas reais da Meta. Teste ativação e pausa exclusivamente com respostas simuladas. Para conferir uma implantação, use a verificação de acessos e a listagem de campanhas, que fazem apenas consultas à Meta.
+
+O backend usa `META_ADS_READ_TOKEN` para consultar as três contas. O token de leitura criptografado em `integration_credentials/meta-ads-token` continua disponível para a transição quando a variável estiver ausente ou vazia. Uma recusa do provedor exige revisar a credencial configurada. A fila guarda apenas o período da coleta.
+
+O controle manual depende de `META_ADS_MANAGEMENT_TOKEN`, com `ads_management` e acesso para gerenciar campanhas na **JBR CARTÃO**. A ausência desse token preserva o acesso aos relatórios. A configuração no Render está em [RENDER.md](RENDER.md). Os dois tokens devem ser distintos e ficam apenas no backend.
+
+- **Configurações → Integrações → Meta Ads → Verificar acessos** usa `POST /api/v1/meta/verify`. Consulta as permissões e o acesso à conta. Não altera campanhas.
+- **Tráfego pago → Meta Ads → Campanhas** consulta `GET /api/v1/meta/campaigns` para obter o status atual da JBR CARTÃO, inclusive de campanhas sem métricas no período. As outras contas continuam em modo de leitura.
+- A confirmação de **Ativar** ou **Pausar** usa `POST /api/v1/meta/campaigns/:id/status` com `customerId`, `name`, `status` e `requestId`. O CRM usa `ENABLED` e `PAUSED`. A [integração com a Meta](https://developers.facebook.com/docs/marketing-api/reference/adcampaigngroup) traduz para `ACTIVE` e `PAUSED` e envia somente o campo `status`.
+- A API restringe a conta a `523435535018960`, consulta o vínculo, nome e status antes da escrita e verifica a resposta com uma nova leitura. O status configurado pode diferir da veiculação efetiva. Ativar pode gerar custos com o orçamento existente.
+- O registro em `meta_campaign_changes` identifica o usuário, o horário, a campanha e o resultado. Solicitações repetidas são bloqueadas. Em caso de dúvida, use **Atualizar status** antes de tentar novamente.
+
+## Recursos configurados na integração original
 
 | Recurso | Nome | ID |
 |---|---|---|
@@ -86,9 +100,9 @@ Atualização incremental (27/11/2026): `meta_daily` guarda uma cobertura por co
 
 Guardamos apenas métricas e metadados selecionados dos criativos (texto limitado, URLs de prévia/publicação e estado). Não baixamos vídeos ou imagens nem persistimos respostas brutas. A coleta validada de 01–26/11 retornou sete campanhas e treze anúncios com veiculação no Instagram, prévias e links; os três documentos somaram aproximadamente 100 KiB de JSON.
 
-O token permanece em `integration_credentials/meta-ads-token`, descriptografado somente em memória no backend com `CREDENTIALS_ENCRYPTION_KEY`. **Não é necessário adicionar token da Meta ao frontend ou criar nova variável no Render.** O Render precisa usar o mesmo banco, a mesma chave e manter `INTEGRATIONS_ENABLED=true` e um worker ativo (`EMBEDDED_WORKER=true` na implantação atual).
+A leitura de contingência do Atlas usa `CREDENTIALS_ENCRYPTION_KEY`. O Render precisa usar o mesmo banco, a mesma chave e manter `INTEGRATIONS_ENABLED=true` e um worker ativo (`EMBEDDED_WORKER=true` na implantação atual).
 
-Somente GET na Graph API v27.0, contas autorizadas fixas, token em Authorization Bearer, paginação por cursor reconstruído (nunca seguindo URLs que contenham token), máximo de 180 chamadas por execução, 30 páginas de até 500 linhas, limite de 2.500 linhas por relatório agregado/15.000 por bloco diário de até 93 dias e intervalo persistido entre requisições. Respostas limitadas, cancelamento no desligamento e mensagens de erro sem credenciais. Outros portfólios não são consultados.
+A coleta de relatórios usa somente GET na Graph API v27.0, contas autorizadas fixas, token em Authorization Bearer, paginação por cursor reconstruído (nunca seguindo URLs que contenham token), máximo de 180 chamadas por execução, 30 páginas de até 500 linhas, limite de 2.500 linhas por relatório agregado/15.000 por bloco diário de até 93 dias e intervalo persistido entre requisições. Respostas limitadas, cancelamento no desligamento e mensagens de erro sem credenciais. Outros portfólios não são consultados.
 
 ### Semântica das métricas
 
@@ -97,7 +111,7 @@ Somente GET na Graph API v27.0, contas autorizadas fixas, token em Authorization
 - Alcance e frequência são exibidos somente a partir de um total único fornecido pela API para conta ou campanha. Não se somam alcance diário, contas ou anúncios. Moedas diferentes impedem um total financeiro consolidado.
 - ROAS só aparece para uma ação de compra com valor informado. Não representa receita confirmada no CRM.
 - Instagram refere-se ao desempenho **pago**, com breakdown `publisher_platform=instagram`. Não inclui métricas orgânicas. A mesma publicação pode aparecer em anúncios diferentes. Falha de acesso ao detalhamento ou criativo gera aviso, preservando os demais relatórios.
-- Status/textos refletem a coleta mais recente, não um histórico de alterações. URLs das imagens podem expirar; há tratamento de prévia indisponível.
+- Status e textos dos relatórios refletem a coleta mais recente. O controle da JBR CARTÃO consulta o status atual separadamente. URLs das imagens podem expirar; há tratamento de prévia indisponível.
 
 ### Validação e pendências
 

@@ -7,7 +7,7 @@ import './traffic.css';
 import {GoogleAdsMark,MetricIcon,HeadingIcon} from './Presentation';
 import {usePeriod,useGoogleCoverage,validatePeriodForm} from './usePeriod';
 import {AdsBalance} from './AdsBalance';
-import {campaignRows,useCampaignControl,type TableRow} from './GoogleCampaigns';
+import {campaignRows,useCampaignControl,type TableRow} from './CampaignControl';
 
 const n=(v:number|null|undefined)=>v==null?'—':new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(v);
 const ratio=(a:number,b:number)=>b?a/b:null;

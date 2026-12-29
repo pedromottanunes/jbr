@@ -50,6 +50,19 @@ Não há um processo novo por clique ou por requisição. A conexão Mongo é co
 
 Para execução contínua futura, é possível usar um serviço sempre ativo ou um Background Worker com `npm run start:worker`. Nesse caso, defina `EMBEDDED_WORKER=false` no Web Service. Não é necessário criar outro serviço para este teste.
 
+## Credenciais da Meta
+
+No Web Service do Render, abra **Environment** e defina os valores sem aspas e sem o prefixo `Bearer`. Use credenciais distintas.
+
+| Variável do backend | Uso |
+| --- | --- |
+| `META_ADS_READ_TOKEN` | Token com `ads_read` para as três contas. Se estiver vazio ou ausente, o servidor usa a credencial de leitura criptografada do Atlas. |
+| `META_ADS_MANAGEMENT_TOKEN` | Token com `ads_management` para a JBR CARTÃO. É opcional. Sem esse token os relatórios continuam disponíveis em modo de leitura. |
+
+O comando `npm run render:prepare` inclui esses campos no arquivo privado apenas quando preenchidos no `.env` local. Se eles já estiverem no painel do Render, não é preciso copiá-los para a máquina local. O processo que executa a coleta precisa da variável de leitura. O gerenciamento fica no serviço da API. Mantenha `CREDENTIALS_ENCRYPTION_KEY` para as credenciais armazenadas no Atlas.
+
+As mudanças nas variáveis entram em vigor no próximo deploy. Confira **Configurações → Integrações → Meta Ads → Verificar acessos** depois da publicação. O teste consulta permissões e a visibilidade da conta sem alterar campanhas. Veja [os critérios de acesso à Meta](META-INTEGRACAO.md).
+
 ## Acesso
 
 ### Cache incremental da Meta

@@ -214,6 +214,12 @@ tbody tr:hover{background:#f6f9fe}
 .settings dt,.settings dd{font-size:13px;border-color:#e9edf4;padding:17px 0}
 .settings dd{font-weight:700}
 .settings .google-ads-mark{width:18px;height:18px}
+.settings .meta-mark{width:19px;height:18px}
+.settings dt small{display:block;margin-top:5px;font-size:11px;font-weight:500}
+.settings dd.meta-access-error{grid-column:1/-1;color:#963e2a;text-align:left}
+.settings dd[role=status]{align-content:center;line-height:1.45}
+.settings dd .quiet-button{border:1px solid #cbd8e7;background:#f4f8fd;color:#244677}
+.settings dd .quiet-button:hover{background:#e6effa}
 .small-note{font-size:12px}
 .state.error{border:1px solid #f0d6cf;border-radius:8px;background:#fff5f2;color:#9a4938}
 @media(min-width:1101px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}

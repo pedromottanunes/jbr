@@ -24,7 +24,10 @@ const env:Record<string,string>={
  GOOGLE_ADS_API_VERSION:local.GOOGLE_ADS_API_VERSION||'v26',GOOGLE_ADS_CLIENT_ID:local.GOOGLE_ADS_CLIENT_ID,GOOGLE_ADS_CLIENT_SECRET:local.GOOGLE_ADS_CLIENT_SECRET,
  GOOGLE_ADS_LOGIN_CUSTOMER_ID:local.GOOGLE_ADS_LOGIN_CUSTOMER_ID||'',GOOGLE_ADS_CUSTOMER_ID:local.GOOGLE_ADS_CUSTOMER_ID
 };
-for(const key of ['CRM_ENVIRONMENT','GOOGLE_ADS_DEVELOPER_TOKEN'])if(local[key])env[key]=local[key];
+for(const key of ['CRM_ENVIRONMENT','GOOGLE_ADS_DEVELOPER_TOKEN','META_ADS_READ_TOKEN','META_ADS_MANAGEMENT_TOKEN']){
+ // Omit empty optional values so importing the file preserves secrets set in the dashboard.
+ if(local[key]?.trim())env[key]=local[key].trim();
+}
 if(Object.values(env).some(value=>/[\r\n"\\]/.test(value)))throw new Error('Valor incompatível com a exportação dotenv. Nenhum segredo foi exibido.');
 const content='# CRM JBR — Render: dados reais, login e processamento no Web Service.\n# Arquivo privado; importar em Environment > Add from .env.\n'+Object.entries(env).map(([key,value])=>`${key}="${value}"`).join('\n')+'\n';
 if(JSON.stringify(parse(content))!==JSON.stringify(env))throw new Error('Falha na validação do arquivo Render.');
