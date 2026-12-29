@@ -17,7 +17,7 @@ async function main(){
  const timer=setInterval(()=>{void renew().catch(()=>{lost=true;});},20000);
  try{
   for(const resource of ['umbler','google']){if(!await ctx.lease(resource,120000,owner))throw new Error('Coleta em execução.');resources.push(resource);}
-  const state=async()=>JSON.stringify(await Promise.all(['data_revisions','settings','google_budget_snapshots','google_budget_limits','integration_credentials','integration_state','sync_jobs'].map(name=>ctx.collection(name).find({}).sort({_id:1}).toArray())));
+  const state=async()=>JSON.stringify(await Promise.all(['data_revisions','settings','google_budget_snapshots','google_budget_limits','google_budget_plans','integration_credentials','integration_state','sync_jobs'].map(name=>ctx.collection(name).find({}).sort({_id:1}).toArray())));
   const before=await state();
   const folder=resolve('local-data/backups/atlas-'+new Date().toISOString().replace(/[:.]/g,'-'));await mkdir(folder,{recursive:true});
   const manifest:{collection:string;count:number;sha256:string}[]=[];

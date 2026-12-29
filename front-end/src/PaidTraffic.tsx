@@ -1,3 +1,5 @@
+import {Link} from 'react-router-dom';
+import {CalendarClock} from 'lucide-react';
 import {useState} from 'react';
 import {keepPreviousData,useQuery} from '@tanstack/react-query';
 import {getJson} from './api';
@@ -96,7 +98,7 @@ export function PaidTraffic({campaignControl=false}:{campaignControl?:boolean}){
  <AdsBalance/>
  {googleLoading.message&&<p className="coverage-note" role="status">{googleLoading.message} {googleLoading.failed&&<button className="quiet-button" onClick={googleLoading.retry}>Tentar novamente</button>}</p>}
  {query.error&&<div role="alert" className="state error">Não foi possível carregar os dados. Verifique o período e tente novamente.</div>}{query.isPending&&<div className="state">Carregando Google Ads…</div>}
- {d&&<><div className="traffic-filter"><b className="google-brand"><GoogleAdsMark/>Google Ads</b><select aria-label="Campanha analisada" value={campaign} onChange={e=>setCampaign(e.target.value)}><option value="">Todas as campanhas</option>{[...options].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select><span>{d.syncedAt?new Date(d.syncedAt).toLocaleString('pt-BR',{timeZone:d.timezone}):'Sem sincronização'}</span></div>
+ {d&&<><div className="traffic-filter"><b className="google-brand"><GoogleAdsMark/>Google Ads</b><select aria-label="Campanha analisada" value={campaign} onChange={e=>setCampaign(e.target.value)}><option value="">Todas as campanhas</option>{[...options].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>{campaignControl&&<Link to="/trafego/google/regras" className="br-link"><CalendarClock size={16}/>Regras de orçamento</Link>}<span>{d.syncedAt?new Date(d.syncedAt).toLocaleString('pt-BR',{timeZone:d.timezone}):'Sem sincronização'}</span></div>
  {!d.available&&<div className="panel traffic-unavailable">{d.coverage?`Dados disponíveis de ${d.coverage.start.split('-').reverse().join('/')} a ${d.coverage.end.split('-').reverse().join('/')}. O intervalo escolhido precisa de sincronização adicional.`:'Aguardando sincronização do Google Ads.'}</div>}
  <section className="kpis traffic-kpis">{[['Investimento',money(m?.spend)],['Cliques',n(m?.clicks)],['Conversões',n(m?.conversions)],['Custo por conversão',money(m?ratio(m.spend,m.conversions):null)]].map(([name,value])=><article className="kpi" key={name}><MetricIcon label={name}/><span>{name}</span><strong>{value}</strong></article>)}</section>
  <section className="panel traffic-flow">{[['Impressões',n(m?.impressions)],['CTR',percent(m?ratio(m.clicks,m.impressions):null)],['Cliques',n(m?.clicks)],['Conversões / cliques',percent(m?ratio(m.conversions,m.clicks):null)],['Conversões',n(m?.conversions)],['CPC médio',money(m?ratio(m.spend,m.clicks):null)]].map(([k,v])=><div key={k}><strong>{v}</strong><span>{k}</span></div>)}</section>

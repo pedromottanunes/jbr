@@ -1,6 +1,21 @@
 import type {MongoContext} from './connection.js';
 import {consolidateStorage} from './storage-migration.js';
 
+// Existing v2 installations also prepare these indexes on the first worker cycle
+// or write, without blocking startup of unrelated CRM pages.
+const prepared=new WeakMap<MongoContext,Promise<void>>();
+export function prepareBudgetStorage(ctx:MongoContext){
+ let ready=prepared.get(ctx);
+ if(!ready){
+  ready=ctx.collection('google_budget_events').createIndexes([
+   {key:{accountId:1,at:-1}},
+   {key:{accountId:1,outcome:1,recheckedAt:1}}
+  ]).then(()=>{}).catch(error=>{prepared.delete(ctx);throw error;});
+  prepared.set(ctx,ready);
+ }
+ return ready;
+}
+
 export const schemaVersion=2;
 export const sourceKeys:Record<string,string[]>={
  channels:['organization_id','id'],chats:['organization_id','id'],messages:['organization_id','chat_id','id'],chat_sync:['organization_id','chat_id'],discovery:['organization_id'],
@@ -18,6 +33,7 @@ export async function ensureSchema(ctx:MongoContext){
   await ctx.collection('messages').createIndex({generation:1,chat_id:1,at:-1,messageId:-1});
   await ctx.collection('ads_rows').createIndex({generation:1,kind:1,position:1});
   for(const [name,keys] of Object.entries(sourceKeys))await ctx.collection('umbler_'+name).createIndex(Object.fromEntries(keys.map(k=>[k,1])) as any,{unique:true,name:'source_identity'});
+  await prepareBudgetStorage(ctx);
   await ctx.collection('sync_jobs').createIndex({status:1,availableAt:1});
   await ctx.collection('publication_staging').createIndex({provider:1,createdAt:1});
   await ctx.collection('publication_staging').createIndex({provider:1,deleteAfter:1});

@@ -1,5 +1,6 @@
 import type {MongoContext} from './connection.js';
 import {runWorkerOnce,schedule} from './worker.js';
+import {runBudgetLoop} from './budget-rules.js';
 import {pause} from './cancellation.js';
 import {maintainPublications} from './publication-gc.js';
 import {resumeContentPurge} from './message-retention.js';
@@ -7,9 +8,9 @@ import {resumeContentPurge} from './message-retention.js';
 // Both deployment modes consume the same durable queue and provider leases.
 // No overlapping tick: each batch finishes before the next iteration begins.
 export async function runWorkerLoop(ctx:MongoContext,signal:AbortSignal,report:(message:string)=>void=console.error){
- // Two bounded lanes: Meta cannot be blocked by Google publication or Umbler history.
+ // Budget automation runs independently of data collection and its sync schedule.
  // Provider leases still prevent duplicate work across local/Render instances.
- await Promise.all([runMainLoop(ctx,signal,report),runMetaLoop(ctx,signal,report)]);
+ await Promise.all([runMainLoop(ctx,signal,report),runMetaLoop(ctx,signal,report),runBudgetLoop(ctx,signal,report)]);
 }
 async function runMetaLoop(ctx:MongoContext,signal:AbortSignal,report:(message:string)=>void){
  let failures=0;

@@ -44,6 +44,9 @@ it('requires authentication on CRM reads and mutations while keeping health and 
   expect((await app.inject('/api/v1/meta/campaigns')).statusCode).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/meta/campaigns/123/status',headers:{origin},payload:{}})).statusCode).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/attendance/ensure',headers:{origin},payload:{start:'2026-11-01',end:'2026-11-02'}})).statusCode).toBe(401);
+  expect((await app.inject('/api/v1/ads/budget-rules')).statusCode).toBe(401);
+  expect((await app.inject('/api/v1/ads/budget-rules/campaigns')).statusCode).toBe(401);
+  expect((await app.inject({method:'POST',url:'/api/v1/ads/budget-rules',headers:{origin},payload:{}})).statusCode).toBe(401);
   expect((await app.inject('/api/v1/ads/campaigns')).statusCode).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/ads/campaigns/123/status',headers:{origin},payload:{}})).statusCode).toBe(401);
   expect((await app.inject('/api/health')).statusCode).toBe(200);
@@ -66,6 +69,7 @@ it('persists only a token digest, protects the cookie, rejects CSRF and revokes 
   for(const headers of [{cookie},{cookie,origin:'https://other.example.com'}]){
    expect((await app.inject({method:'POST',url:'/api/v1/meta/verify',headers,payload:{}})).statusCode).toBe(403);
    expect((await app.inject({method:'POST',url:'/api/v1/meta/campaigns/123/status',headers,payload:{}})).statusCode).toBe(403);
+   expect((await app.inject({method:'POST',url:'/api/v1/ads/budget-rules',headers,payload:{}})).statusCode).toBe(403);
    expect((await app.inject({method:'POST',url:'/api/v1/ads/campaigns/123/status',headers,payload:{}})).statusCode).toBe(403);
   }
   expect((await app.inject({method:'POST',url:'/api/v1/auth/logout',headers:{cookie,origin:'https://other.example.com'}})).statusCode).toBe(403);

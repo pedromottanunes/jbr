@@ -8,7 +8,7 @@ process.env.SERVE_WEB='true';
 const app=buildApp({mode:'demo'});
 try {
   const html=await readFile(new URL('../../front-end/dist/index.html',import.meta.url),'utf8');
-  const pages=['/','/trafego','/trafego/google','/trafego/meta','/conversas','/leads','/relatorios','/configuracoes','/leads?chat=sample'];
+  const pages=['/','/trafego','/trafego/google','/trafego/google/regras','/trafego/meta','/conversas','/leads','/relatorios','/configuracoes','/leads?chat=sample'];
   for(const url of pages){
     const response=await app.inject(url);
     assert.equal(response.statusCode,200,url);

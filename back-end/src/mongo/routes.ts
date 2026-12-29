@@ -18,6 +18,7 @@ import {setMessageStorage} from './message-retention.js';
 import {ensureAttendanceCoverage} from './attendance-coverage.js';
 import {recentPeriod} from './attendance-period.js';
 import {googleFresh} from './google-periods.js';
+import {registerBudgetRules} from './budget-rules.js';
 import {registerCampaignControl} from './campaign-control.js';
 
 const escape=(v:string)=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -27,6 +28,7 @@ export function registerMongoData(app:FastifyInstance,ctx:MongoContext){
  registerMeta(app,ctx);
  const read=new MongoReads(ctx),settings=new MongoSettings(ctx),ads=()=>read.ads();
  registerCampaignControl(app,ctx,()=>read.adsHeader());
+ registerBudgetRules(app,ctx);
  const config=async()=>(await settings.attendance()).config;
  const requestJob=async(kind:'google'|'umbler'|'budget',payload:Record<string,unknown>)=>{
   if(process.env.INTEGRATIONS_ENABLED!=='true')throw Object.assign(new Error('Integrações desabilitadas.'),{statusCode:409});

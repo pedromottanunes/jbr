@@ -1,4 +1,5 @@
 import {spawn} from 'node:child_process';
+import {setTimeout as wait} from 'node:timers/promises';
 import {readFile} from 'node:fs/promises';
 import {createHash,randomUUID} from 'node:crypto';
 import type {BudgetPersistence} from '../budget-store.js';
@@ -20,7 +21,7 @@ export class LocalGoogleTokens implements GoogleTokenProvider {
  private inFlight:Promise<string>|undefined;
  private memory:{token:string;expires:number}|undefined;
  private readonly key:string;
- constructor(private readonly store:BudgetPersistence,private readonly options:{clientId:string;clientSecret:string;refreshPath:string;environment:string;readRefresh?:()=>Promise<string>},private readonly fetcher:typeof fetch=fetch,private readonly protect=windowsProtect){
+ constructor(private readonly store:BudgetPersistence,private readonly options:{clientId:string;clientSecret:string;refreshPath:string;environment:string;signal?:AbortSignal;readRefresh?:()=>Promise<string>},private readonly fetcher:typeof fetch=fetch,private readonly protect=windowsProtect){
   this.key=createHash('sha256').update(JSON.stringify([options.environment,options.clientId,options.refreshPath])).digest('hex');
  }
  async get(force=false,previousToken?:string):Promise<string>{
@@ -30,14 +31,16 @@ export class LocalGoogleTokens implements GoogleTokenProvider {
  }
  private async refresh(force:boolean,previous?:string){
   const resource='oauth:'+this.key,owner=randomUUID(),deadline=Date.now()+65000;
+  const signal=this.options.signal;
   while(true){
+   signal?.throwIfAborted();
    const cached=await this.store.tokenCache(this.key);
    if(cached&&Number(cached.expires_at)>Date.now()+120000){
     try{const token=await this.protect(String(cached.encrypted),false);if(!force||token!==previous){this.memory={token,expires:Number(cached.expires_at)};return token;}}catch{/* Recover a cache that cannot be decrypted by this Windows identity. */}
    }
    if(await this.store.lease(resource,owner,Date.now(),120000))break;
    if(Date.now()>=deadline)throw new BudgetError('oauth_busy');
-   await new Promise(resolve=>setTimeout(resolve,250));
+   await wait(250,undefined,{signal});
   }
   try{
    const latest=await this.store.tokenCache(this.key);
@@ -49,16 +52,18 @@ export class LocalGoogleTokens implements GoogleTokenProvider {
    let result:any;
    for(let attempt=0;attempt<3;attempt++){
     try{
-     const response=await this.fetcher('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,redirect:'error',signal:AbortSignal.timeout(20000)});
+     signal?.throwIfAborted();
+     const response=await this.fetcher('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body,redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(20000),...(signal?[signal]:[])])});
      if(!response.ok){
       const retry=response.headers.get('retry-after'),delay=retry?(Number.isFinite(Number(retry))?Number(retry)*1000:Date.parse(retry)-Date.now()):0;
       throw new BudgetError(response.status===400||response.status===401?'reconnect':response.status===403?'permission':response.status===429?'rate_limit':'temporary',Number.isFinite(delay)?Math.max(0,delay):0);
      }
      result=await response.json();break;
     }catch(e){
+     signal?.throwIfAborted();
      const error=e instanceof BudgetError?e:new BudgetError('temporary');
      if(!['temporary','rate_limit'].includes(error.code)||attempt===2||error.retryAfterMs>5000)throw error;
-     await new Promise(resolve=>setTimeout(resolve,Math.max(error.retryAfterMs,1000*2**attempt)));
+     await wait(Math.max(error.retryAfterMs,1000*2**attempt),undefined,{signal});
     }
    }
    if(typeof result.access_token!=='string'||!Number.isFinite(result.expires_in)||result.expires_in<60)throw new BudgetError('invalid_response');
