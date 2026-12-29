@@ -1,4 +1,4 @@
-/** One guarded transport for provider reads. No generic URL is accepted by callers. */
+/** Guarded single-attempt transport. Only provider-specific adapters choose endpoints. */
 import {setTimeout as delay} from 'node:timers/promises';
 import {BudgetError} from '../account-budget.js';
 export class ProviderReadError extends Error {

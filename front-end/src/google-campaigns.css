@@ -1,0 +1,84 @@
+.campaign-tools {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 12px;
+  margin:-5px 0 12px;
+  font-size:12px;
+  color:#546881;
+}
+.campaign-tools button,.campaign-action,.campaign-buttons button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  font:inherit;
+  font-weight:700;
+  cursor:pointer;
+  color:#24446b;
+  background:white;
+  border:1px solid #cad7e4;
+  border-radius:7px;
+}
+.campaign-tools button {
+  padding:6px 0;
+  border:none;
+  color:#23578a;
+}
+.campaign-tools button:hover {text-decoration:underline}
+.traffic-table .campaign-action {
+  font-size:12px;
+  line-height:1;
+  min-height:32px;
+  padding:6px 10px;
+  margin:0 3px;
+}
+.traffic-table td:has(.campaign-action) {min-width:214px;overflow-wrap:anywhere;white-space:normal}
+.campaign-action.activate {color:#03674c;border-color:#a5d5c3}
+.campaign-action:hover:not(:disabled),.campaign-buttons button:first-child:hover:not(:disabled) {background:#f0f5fa}
+.campaign-action.activate:hover:not(:disabled) {background:#eaf8f1}
+.campaign-action:disabled,.campaign-tools button:disabled,.campaign-buttons button:disabled {cursor:default;opacity:.55}
+.campaign-notice {
+  margin:0 0 12px;
+  font-size:13px;
+  line-height:1.5;
+  padding:10px 12px;
+  color:#07573f;
+  background:#ebf8f2;
+  border-radius:8px;
+  overflow-wrap:anywhere;
+}
+.campaign-notice.failure {color:#8b351d;background:#fdf1eb}
+.campaign-dialog {
+  color:#172b53;
+  width:min(430px,calc(100vw - 32px));
+  margin:auto;
+  padding:24px;
+  border:none;
+  border-radius:16px;
+  box-shadow:0 16px 65px #091d3e38;
+}
+.campaign-dialog::backdrop {background:rgb(10 26 51 / 48%)}
+.campaign-dialog h2 {margin:8px 0 16px;font-size:21px}
+.campaign-dialog span {font-size:12px;color:#556b85}
+.campaign-target {
+  padding:13px;
+  border-radius:8px;
+  background:#f2f6fa;
+  display:grid;
+  gap:6px;
+  font-size:15px;
+  overflow-wrap:anywhere;
+}
+.campaign-dialog p {font-size:14px;line-height:1.55;color:#425775;margin:16px 0 24px}
+.campaign-buttons {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.campaign-buttons button {padding:11px 14px;min-height:42px;font-size:13px}
+.campaign-buttons .pause,.campaign-buttons .activate {color:white;background:#172f54;border-color:transparent}
+.campaign-buttons .activate {background:#03684e}
+.campaign-buttons button:last-child:hover:not(:disabled) {filter:brightness(1.15)}
+@media(max-width:750px) {
+  .traffic-table .campaign-action {min-height:40px;padding:9px 14px}
+  .campaign-tools {gap:2px 12px}
+  .campaign-dialog {padding:20px}
+  .campaign-buttons button {flex:1 0 auto}
+}

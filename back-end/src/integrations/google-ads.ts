@@ -20,7 +20,7 @@ export function campaignDailyQuery(from: string, to: string): string {
 }
 
 export class GoogleAdsReader {
-  constructor(private readonly options: { accessToken?: string; tokenProvider?:GoogleTokenProvider; developerToken?: string; version: string; loginCustomerId?: string }, private readonly gate: ReadGate = new ReadGate(1_000), private readonly wait:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms))) {}
+  constructor(private readonly options: { accessToken?: string; tokenProvider?:GoogleTokenProvider; developerToken?: string; version: string; loginCustomerId?: string }, protected readonly gate: ReadGate = new ReadGate(1_000), private readonly wait:(ms:number)=>Promise<void>=ms=>new Promise(resolve=>setTimeout(resolve,ms))) {}
 
   async campaigns(customerId: string, from: string, to: string): Promise<unknown> {
     return this.query(customerId, campaignDailyQuery(from, to));
@@ -34,14 +34,18 @@ export class GoogleAdsReader {
     campaignDailyQuery(from,to);
     return this.query(customerId, `SELECT segments.date, segments.conversion_action, segments.conversion_action_name, metrics.all_conversions_by_conversion_date FROM customer WHERE segments.date BETWEEN '${from}' AND '${to}'`);
   }
-  private async query(customerId:string,query:string):Promise<unknown> {
+  protected async credentials(customerId:string) {
     if (!/^v\d+$/.test(this.options.version)) throw new Error('Versão Google Ads inválida.');
     const id = numericId(customerId);
-    let token=this.options.tokenProvider?await this.options.tokenProvider.get():this.options.accessToken??'';
+    const token=this.options.tokenProvider?await this.options.tokenProvider.get():this.options.accessToken??'';
     const headers: Record<string, string> = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
     if (this.options.developerToken) headers['developer-token'] = this.options.developerToken;
     if (this.options.loginCustomerId) headers['login-customer-id'] = numericId(this.options.loginCustomerId);
-    const url = new URL(`https://googleads.googleapis.com/${this.options.version}/customers/${id}/googleAds:searchStream`);
+    return {token,headers,base:'https://googleads.googleapis.com/'+this.options.version+'/customers/'+id+'/'};
+  }
+  protected async query(customerId:string,query:string):Promise<unknown> {
+    let {token,headers,base}=await this.credentials(customerId);
+    const url = new URL(base+'googleAds:searchStream');
     let refreshed=false,retries=0;
     while(true){
       try{return await this.gate.send(url, { method: 'POST', headers, body: JSON.stringify({ query }) }, token);}

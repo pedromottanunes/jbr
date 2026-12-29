@@ -11,7 +11,7 @@ import { getJson, formatNumber, formatMoney } from './api';
 
 type Totals={contacts:number;conversations:number;messages:number;conversationsWithMessages:number;googleIndicated:number};
 type Sync={status:string;checkedAt?:string;from?:string;until?:string;completedChats?:number;candidateChats?:number;requests?:number};
-export type Status={mode:string;publishedAt?:string;sync?:Sync;totals?:Totals;googleAds?:{connected:boolean};historicalMapAvailable?:boolean};
+export type Status={mode:string;publishedAt?:string;sync?:Sync;totals?:Totals;googleAds?:{connected:boolean;campaignControl?:boolean};historicalMapAvailable?:boolean};
 type RealAds={connected:boolean;period?:{start:string;end:string};syncedAt?:string;campaigns:{id:string;name:string;clicks:number;impressions:number;spend:number;conversions:number}[];metrics:{clicks:number;impressions:number;spend:number;conversions:number}|null};
 type Contact={id:string;label:string;phone:string|null;firstInboundAt:string|null;source:string};
 type Page<T>={items:T[];total:number;nextCursor:number|null};

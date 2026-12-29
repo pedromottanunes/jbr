@@ -19,6 +19,10 @@ export async function verifyPassword(password:string,encoded:string){
  const [,salt,expected]=encoded.split(':');
  return timingSafeEqual(await derive(password,salt),Buffer.from(expected,'hex'));
 }
+declare module 'fastify' {
+ interface FastifyRequest {username?:string}
+}
+
 export function authConfig(){
  const username=process.env.AUTH_USERNAME??'',passwordHash=process.env.AUTH_PASSWORD_HASH??'';
  if(!/^[a-zA-Z0-9_.@-]{3,80}$/.test(username)||!/^scrypt:[a-f0-9]{32}:[a-f0-9]{128}$/.test(passwordHash))throw new Error('Configure AUTH_USERNAME e AUTH_PASSWORD_HASH para acessar os dados reais no servidor.');
@@ -29,6 +33,7 @@ export function authConfig(){
 }
 export async function registerAuth(app:FastifyInstance,ctx:MongoContext,config:ReturnType<typeof authConfig>){
  await app.register(cookie);
+ app.decorateRequest('username','');
  const sessions=ctx.collection('auth_sessions');
  await sessions.createIndex({expiresAt:1},{expireAfterSeconds:0,name:'session_expiry'});
  const options={path:'/',httpOnly:true,secure:true,sameSite:'lax' as const};
@@ -41,7 +46,9 @@ export async function registerAuth(app:FastifyInstance,ctx:MongoContext,config:R
   if((origin&&origin!==config.origin)||(!['GET','HEAD','OPTIONS'].includes(req.method)&&origin!==config.origin))return reply.code(403).send({message:'Origem da solicitação inválida.'});
   const route=req.routeOptions.url;
   if(route==='/api/ready'||route==='/api/v1/auth/session'||route==='/api/v1/auth/login')return;
-  if(!await session(req.cookies[cookieName]))return reply.code(401).send({message:'Entre no CRM para continuar.'});
+  const current=await session(req.cookies[cookieName]);
+  if(!current)return reply.code(401).send({message:'Entre no CRM para continuar.'});
+  req.username=current.username;
  });
  app.get('/api/v1/auth/session',async(req)=>{
   const current=await session(req.cookies[cookieName]);

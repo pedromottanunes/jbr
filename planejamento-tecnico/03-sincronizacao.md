@@ -6,7 +6,7 @@
 
 Somente o worker chama os endpoints de dados dos provedores. Todas as chamadas passam por um transporte comum que valida destino, método, limites, timeout e orçamento. A API web pode executar apenas operações administrativas de autenticação explicitamente autorizadas; não coleta dados ao abrir telas.
 
-O conector Umbler expõe operações de domínio de leitura, não um método HTTP arbitrário. Allowlist inicial: GET de membro atual, canais, etiquetas, chats e mensagens relativas. O conector Google permite Search/SearchStream e a infraestrutura OAuth necessária. POST de SearchStream é consulta; qualquer endpoint de mutate ou envio de conversão permanece bloqueado.
+O conector Umbler expõe operações de domínio de leitura, não um método HTTP arbitrário. Allowlist inicial: GET de membro atual, canais, etiquetas, chats e mensagens relativas. O conector Google permite Search/SearchStream e a infraestrutura OAuth necessária. O POST de SearchStream é uma consulta. A única escrita no Google Ads é a alteração manual de status de campanha, separada da sincronização e documentada em [Tráfego pago](../TRAFEGO-PAGO.md). O envio de conversões continua bloqueado.
 
 ## Quatro controles complementares
 

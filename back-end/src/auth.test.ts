@@ -41,6 +41,8 @@ it('requires authentication on CRM reads and mutations while keeping health and 
   for(const url of ['/api/v1/status','/api/v1/overview','/api/v1/ads','/api/v1/leads','/api/v1/contacts','/api/v1/conversations','/api/v1/settings/message-storage','/api/v1/meta/detail?start=2026-11-01&end=2026-11-02','/api/v1/meta/sync'])expect((await app.inject(url)).statusCode,url).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/meta/sync',headers:{origin},payload:{start:'2026-11-01',end:'2026-11-02'}})).statusCode).toBe(401);
   expect((await app.inject({method:'POST',url:'/api/v1/attendance/ensure',headers:{origin},payload:{start:'2026-11-01',end:'2026-11-02'}})).statusCode).toBe(401);
+  expect((await app.inject('/api/v1/ads/campaigns')).statusCode).toBe(401);
+  expect((await app.inject({method:'POST',url:'/api/v1/ads/campaigns/123/status',headers:{origin},payload:{}})).statusCode).toBe(401);
   expect((await app.inject('/api/health')).statusCode).toBe(200);
   expect((await app.inject('/api/ready')).statusCode).toBe(200);
   expect((await app.inject('/api/v1/auth/session')).json()).toEqual({required:true,authenticated:false});
@@ -58,6 +60,9 @@ it('persists only a token digest, protects the cookie, rejects CSRF and revokes 
   expect(JSON.stringify([...rows.values()])).not.toContain(token);
   expect(sessions.createIndex).toHaveBeenCalledWith({expiresAt:1},{expireAfterSeconds:0,name:'session_expiry'});
   expect((await app.inject({url:'/api/v1/auth/session',headers:{cookie}})).json().authenticated).toBe(true);
+  for(const headers of [{cookie},{cookie,origin:'https://other.example.com'}]){
+   expect((await app.inject({method:'POST',url:'/api/v1/ads/campaigns/123/status',headers,payload:{}})).statusCode).toBe(403);
+  }
   expect((await app.inject({method:'POST',url:'/api/v1/auth/logout',headers:{cookie,origin:'https://other.example.com'}})).statusCode).toBe(403);
   expect((await app.inject({method:'POST',url:'/api/v1/auth/logout',headers:{cookie,origin},payload:{}})).statusCode).toBe(200);
   expect(rows.size).toBe(0);

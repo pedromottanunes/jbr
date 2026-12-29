@@ -3,6 +3,11 @@ import type {AttendanceConfig} from './business-hours.js';
 import type {Period} from './period.js';
 
 export type AdMetrics={impressions:number;clicks:number;spend:number;conversions:number};
+export type CampaignStatus='ENABLED'|'PAUSED';
+export type GoogleCampaign={id:string;name:string;status:CampaignStatus;type:string;primaryStatus?:string};
+export type CampaignList={customerId:string;checkedAt:string;campaigns:GoogleCampaign[]};
+export type CampaignChange={customerId:string;name:string;status:CampaignStatus;requestId:string};
+export type CampaignResult=CampaignList&{changed:boolean};
 export type AdRow=AdMetrics&{id:string;name:string;campaign:string;campaignId:string;group:string;status:string;type:string;budget?:number;strategy?:string;share?:number|null;optimization?:number|null;texts?:string[]};
 type ChartPoint={label:string;metrics:AdMetrics};
 export type AdsDetail={

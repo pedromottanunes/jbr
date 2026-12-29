@@ -18,6 +18,7 @@ import {setMessageStorage} from './message-retention.js';
 import {ensureAttendanceCoverage} from './attendance-coverage.js';
 import {recentPeriod} from './attendance-period.js';
 import {googleFresh} from './google-periods.js';
+import {registerCampaignControl} from './campaign-control.js';
 
 const escape=(v:string)=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const project={_id:0,generation:0,search:0};
@@ -25,6 +26,7 @@ const pageSchema={type:'object',additionalProperties:false,properties:{q:{type:'
 export function registerMongoData(app:FastifyInstance,ctx:MongoContext){
  registerMeta(app,ctx);
  const read=new MongoReads(ctx),settings=new MongoSettings(ctx),ads=()=>read.ads();
+ registerCampaignControl(app,ctx,()=>read.adsHeader());
  const config=async()=>(await settings.attendance()).config;
  const requestJob=async(kind:'google'|'umbler'|'budget',payload:Record<string,unknown>)=>{
   if(process.env.INTEGRATIONS_ENABLED!=='true')throw Object.assign(new Error('Integrações desabilitadas.'),{statusCode:409});
@@ -46,7 +48,11 @@ export function registerMongoData(app:FastifyInstance,ctx:MongoContext){
   const result=await ensureAttendanceCoverage(ctx,req.body);return reply.code(result.status==='running'?202:200).send(result);
  });
  registerAdsBalance(app,null,()=>read.ads('daily'),{store:new MongoBudgetStore(ctx),tokenProvider:mongoGoogleTokens(ctx),autoSync:false,syncStatus:()=>syncStatus('budget'),requestSync:async(force)=>{const job=await requestJob('budget',{force});return {status:'pending',nextAttemptAt:job.nextAttemptAt};}});
- app.get('/api/v1/status',async()=>{const r=await read.revision();return {mode:'mongo',storage:'MongoDB Atlas',provider:'Umbler Talk',...r.meta,totals:r.totals,googleAds:{connected:(await read.adsHeader()).connected}};});
+ app.get('/api/v1/status',async()=>{
+  const r=await read.revision(),{connected}=await read.adsHeader();
+  return {mode:'mongo',storage:'MongoDB Atlas',provider:'Umbler Talk',...r.meta,totals:r.totals,
+   googleAds:{connected,campaignControl:!!connected&&process.env.INTEGRATIONS_ENABLED==='true'}};
+ });
  app.get('/api/v1/overview',async()=>{const r=await read.revision();return {mode:'mongo',...r.totals,...r.meta,range:r.range};});
  app.get('/api/v1/ads',ads);
  app.get<{Querystring:{start?:string;end?:string;campaign?:string}}>('/api/v1/ads/detail',{schema:{querystring:{type:'object',additionalProperties:false,properties:{start:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'},end:{type:'string',pattern:'^\\d{4}-\\d{2}-\\d{2}$'},campaign:{type:'string',pattern:'^[0-9]*$',maxLength:30}}}}},async req=>adsDetail(await ads(),req.query));
