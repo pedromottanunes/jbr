@@ -31,11 +31,17 @@ Execute os comandos abaixo a partir da raiz `CRM JBR`. Há um único `package-lo
 
 Para o Render, a **Root Directory deve continuar vazia** (raiz do repositório). O Web Service usa `npm start` e pode processar a fila com `EMBEDDED_WORKER=true`. Login e sessões no Atlas protegem os dados reais. Veja a configuração completa em [Deploy no Render](RENDER.md).
 
+## Análises com IA
+
+Em Leads, o botão de cada atendimento analisa o histórico em texto. Em Conversas e Relatórios, o botão no topo analisa as conversas do período e reúne os resultados. O recurso é opcional e usa a DeepSeek pelo backend. Veja [ativação e limites no Render](RENDER.md#análise-de-conversas-com-a-deepseek).
+
+Após o build, `npm run verify:conversation-ai` testa autenticação, intervalo, custos e retomada com um MongoDB temporário e respostas simuladas. Requer `mongod` no PATH ou `MONGOD_BINARY` apontando para o executável local.
+
 ## Diagnósticos com evidências
 
 Em **Relatórios**, cada diagnóstico publicado reúne fato observado, interpretação, incertezas, ação sugerida e trechos selecionados com nome, telefone, IDs, autor e data. A URL guarda a análise e o diagnóstico para abrir o mesmo caso depois. A ficha do lead é vinculada quando existe na base atual; o histórico de evidências permanece acessível mesmo quando a ficha não está disponível.
 
-As análises são preparadas fora do CRM. Não há chamada a modelo de IA, nova coleta do Umbler ou envio de mensagem ao abrir essa tela. O recorte, a data de corte, a seleção dos casos e o método ficam explícitos. A faixa de horário usa a primeira mensagem do contato **no recorte**, não uma primeira aquisição presumida.
+Os diagnósticos publicados nesta lista são preparados fora do CRM. Não há chamada a modelo de IA, nova coleta do Umbler ou envio de mensagem ao abrir essa tela. O recorte, a data de corte, a seleção dos casos e o método ficam explícitos. A faixa de horário usa a primeira mensagem do contato **no recorte**, não uma primeira aquisição presumida.
 
 O contrato está em `shared/diagnoses.ts`. Para validar um pacote privado contra o `dataset.json` dos relatórios existentes, sem acessar rede ou banco:
 

@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom';
 import {keepPreviousData,useQuery} from '@tanstack/react-query';
 import {CalendarDays,Clock3,Moon,MessageCircle,MessageSquareReply,MessageSquareWarning} from 'lucide-react';
 import {formatNumber,getJson} from './api';
+import {AnalyzeButton} from './AnalyzeButton';
 import {usePeriod,validatePeriodForm} from './usePeriod';
 import type {Status} from './ConnectedPages';
 import './attendance.css';
@@ -24,6 +25,7 @@ export function Attendance({status,periodTarget,noticeTarget}:{status:Status;per
  return <section className="attendance-dashboard" aria-label="Indicadores de atendimento">
   {periodTarget&&createPortal(<form className="attendance-period" noValidate onChange={e=>e.currentTarget.querySelector<HTMLInputElement>('input[aria-label="Data final"]')?.setCustomValidity('')} onSubmit={e=>{e.preventDefault();if(validatePeriodForm(e.currentTarget,range)){setPeriod(range);setDraft(null);}}}>
    <label>De <input type="date" aria-label="Data inicial" required value={range.start} onChange={e=>setDraft({...range,start:e.target.value})}/></label><label>Até <input type="date" aria-label="Data final" min={range.start} required value={range.end} onChange={e=>setDraft({...range,end:e.target.value})}/></label><button className="filter-apply" disabled={query.isFetching}>Aplicar</button>
+   {status.mode==='mongo'&&<AnalyzeButton short period={range}/>}
   </form>,periodTarget)}
   {data&&noticeTarget&&createPortal(<details className="attendance-notice"><summary>Histórico parcial <b>{formatNumber(data.partial)}/{formatNumber(data.total)}</b></summary><div>Histórico parcial em {formatNumber(data.partial)} de {formatNumber(data.total)} conversas do período. Indicadores consideram somente os registros disponíveis.</div></details>,noticeTarget)}
   {query.isFetching&&!data&&<div className="state" role="status">Carregando indicadores…</div>}{query.error&&<div className="state error" role="alert">Não foi possível carregar os indicadores de atendimento.</div>}

@@ -1,3 +1,4 @@
+import {AnalyzeButton} from './AnalyzeButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -67,7 +68,7 @@ function DiagnosisDetail({ diagnosis, report, back }: { diagnosis: Diagnosis; re
   </>;
 }
 
-export function DiagnosisReports({ connected = false }: { connected?: boolean }) {
+export function DiagnosisReports({ connected = false, ai = false }: { connected?: boolean; ai?: boolean }) {
   const [params, setParams] = useSearchParams();
   const historical = useQuery({ queryKey: ['historical-overview'], enabled: connected,
     queryFn: ({signal}) => getJson<{report: HistoricalReport | null}>('/historical-report', signal) });
@@ -93,7 +94,7 @@ export function DiagnosisReports({ connected = false }: { connected?: boolean })
     setParams(current => { const next = new URLSearchParams(current); next.set('analise', reportId); if (diagnosis) next.set('diagnostico', diagnosis); else next.delete('diagnostico'); return next; });
   }
   return <div className="diagnosis-page">
-    <header className="report-heading"><h1>Relatórios</h1>
+    <header className="report-heading"><div className="ai-heading"><h1>Relatórios</h1>{ai&&<AnalyzeButton period={filter?.period}/>}</div>
     {limits && <ReportPeriod key={dateKey+limits.end} limits={limits} applied={filter?.period??null}/>}
     {(!!summaries.length || !!history || !!selectedId) && <div className="diagnosis-picker"><label>Análise disponível<select value={selectedId ?? ''} onChange={e => select(e.target.value)}>
       {history && <option value={historicalReportId}>Atendimento · 01/10/2026 a {day(history.cut)}</option>}

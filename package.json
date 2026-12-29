@@ -37,6 +37,7 @@
     "mongo:repack": "tsx back-end/scripts/mongo-repack.ts",
     "build:web": "vite build --config front-end/vite.config.ts",
     "verify:layout": "tsx back-end/scripts/verify-layout.ts",
+    "verify:conversation-ai": "tsx back-end/scripts/verify-conversation-ai.ts",
     "verify:budget-rules": "tsx back-end/scripts/verify-budget-rules.ts",
     "render:prepare": "tsx back-end/scripts/prepare-render.ts",
     "render:verify": "tsx back-end/scripts/verify-render.ts",

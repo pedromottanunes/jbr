@@ -1,3 +1,4 @@
+import {runAiLoop} from './ai-worker.js';
 import type {MongoContext} from './connection.js';
 import {runWorkerOnce,schedule} from './worker.js';
 import {runBudgetLoop} from './budget-rules.js';
@@ -10,7 +11,7 @@ import {resumeContentPurge} from './message-retention.js';
 export async function runWorkerLoop(ctx:MongoContext,signal:AbortSignal,report:(message:string)=>void=console.error){
  // Budget automation runs independently of data collection and its sync schedule.
  // Provider leases still prevent duplicate work across local/Render instances.
- await Promise.all([runMainLoop(ctx,signal,report),runMetaLoop(ctx,signal,report),runBudgetLoop(ctx,signal,report)]);
+ await Promise.all([runAiLoop(ctx,signal,report),runMainLoop(ctx,signal,report),runMetaLoop(ctx,signal,report),runBudgetLoop(ctx,signal,report)]);
 }
 async function runMetaLoop(ctx:MongoContext,signal:AbortSignal,report:(message:string)=>void){
  let failures=0;
