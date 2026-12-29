@@ -69,7 +69,7 @@ Abra `http://127.0.0.1:5173`. A configuração inicial usa `APP_MODE=demo`, com 
 
 Validação: `npm run check`, `npm run test:collector` e `npm run build`. Os recursos de sábado, desempenho dos atendentes e saldo estão descritos em [Implementação local](IMPLEMENTACAO.md).
 
-O repositório contém código, testes e documentação. Credenciais privadas, dumps e estudos com dados reais ficam fora do Git; os dados operacionais ficam no Atlas. O login atual é o master. Em **Configurações → Usuários**, ele pode criar logins, escolher funções, redefinir senhas e desativar acessos. Cada sessão dura até 12 horas. Veja [Usuários e permissões](RENDER.md#usuários-e-permissões). O plano Free processa atualizações enquanto o Web Service estiver ativo.
+O repositório contém código, testes e documentação. Credenciais privadas, dumps e estudos com dados reais ficam fora do Git; os dados operacionais ficam no Atlas. O login atual é o master. Em **Configurações → Usuários**, ele pode alterar a própria senha, criar logins, escolher funções, redefinir senhas e desativar acessos. Cada sessão dura até 12 horas. Veja [Usuários e permissões](RENDER.md#usuários-e-permissões). O plano Free processa atualizações enquanto o Web Service estiver ativo.
 
 O objetivo é acompanhar a jornada entre aquisição, contato pelo WhatsApp, atendimento e resultado comercial. A plataforma reunirá métricas do Google Ads, conversas provenientes do Umbler Talk e cadastro de leads, com identidade visual inspirada em `Land Page Atualizada`.
 

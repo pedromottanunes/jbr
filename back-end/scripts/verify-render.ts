@@ -4,15 +4,31 @@ import {parse} from 'dotenv';
 import {buildApp} from '../src/app.js';
 import {connectMongo} from '../src/mongo/connection.js';
 import {readSecret} from '../src/mongo/secrets.js';
-import {verifyPassword} from '../src/auth.js';
+import {authConfig} from '../src/auth.js';
+import {createInterface} from 'node:readline/promises';
+import {Writable} from 'node:stream';
 import assert from 'node:assert/strict';
+
+async function loginPassword(changed:boolean){
+ if(!changed){
+  const login=await readFile('local-data/render-login.txt','utf8');
+  return login.match(/^Senha: (.+)$/m)?.[1]??'';
+ }
+ // After a password change, do not read or update the original file. Never echo the new secret.
+ if(!process.stdin.isTTY){
+  console.error('A senha do master mudou. Execute a verificação em um terminal interativo.');
+  throw new Error('Terminal indisponível.');
+ }
+ const silent=new Writable({write(_chunk,_encoding,done){done();}});
+ const input=createInterface({input:process.stdin,output:silent,terminal:true,historySize:0});
+ process.stderr.write('Informe a senha atual do master (oculta): ');
+ try{return await input.question('');}
+ finally{input.close();process.stderr.write('\n');}
+}
 
 async function main(){
  Object.assign(process.env,parse(await readFile('.env.render','utf8')));
  process.env.EMBEDDED_WORKER='false';
- const login=await readFile('local-data/render-login.txt','utf8');
- const password=login.match(/^Senha: (.+)$/m)?.[1]??'';
- assert.ok(await verifyPassword(password,process.env.AUTH_PASSWORD_HASH??''),'Confira o arquivo privado de acesso.');
  const ctx=await connectMongo();
  const app=buildApp({mongo:ctx});
  const originalFetch=globalThis.fetch;let providerRequests=0;
@@ -20,6 +36,8 @@ async function main(){
  try{
   for(const id of ['google-refresh','umbler-token'])assert.ok((await readSecret(ctx,id)).length>0,'Credencial de integração indisponível.');
   assert.equal((await app.inject('/api/v1/leads')).statusCode,401);
+  const override=await ctx.collection('auth_master').findOne({_id:authConfig().version},{projection:{_id:1}});
+  const password=await loginPassword(!!override);
   const authorized=await app.inject({method:'POST',url:'/api/v1/auth/login',headers:{origin:process.env.APP_ORIGIN},payload:{username:process.env.AUTH_USERNAME,password}});
   assert.equal(authorized.statusCode,200,'Login indisponível.');
   const cookie=String(authorized.headers['set-cookie']).split(';')[0];
@@ -44,4 +62,4 @@ async function main(){
   console.log('Configuração do Render validada localmente com Atlas: login, períodos, leituras reais, tokens descriptografados e logout. Sem chamadas aos provedores.');
  }finally{globalThis.fetch=originalFetch;await app.close();await ctx.close();}
 }
-main().catch(()=>{console.error('Validação Render incompleta. Confira rede Atlas, configuração e arquivo privado de login. Nenhuma credencial foi exibida.');process.exitCode=1;});
+main().catch(()=>{console.error('Validação Render incompleta. Confira a rede Atlas, a configuração e o login master. Nenhuma credencial foi exibida.');process.exitCode=1;});

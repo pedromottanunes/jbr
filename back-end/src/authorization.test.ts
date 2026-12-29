@@ -24,7 +24,7 @@ it('keeps dependencies consistent when the master checks and unchecks functions'
 });
 
 it('cannot grant user administration or unlisted paths even with every checkbox enabled',()=>{
- for(const path of ['/users','/users/:id','/settings/message-storage','/unlisted','/leads/:id/new']){
+ for(const path of ['/users','/users/:id','/auth/master-password','/settings/message-storage','/unlisted','/leads/:id/new']){
   for(const verb of ['HEAD','GET','PUT','POST','DELETE'])expect(allowed(permissionKeys,verb,path)).toBe(false);
  }
  expect(allowed([],'GET','/status')).toBe(true);

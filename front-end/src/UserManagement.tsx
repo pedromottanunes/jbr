@@ -7,9 +7,9 @@ import './users.css';
 
 export function UserManagement(){
  const directory=useQuery({queryKey:['users'],queryFn:({signal})=>getJson<UserDirectory>('/users',signal),staleTime:0});
- const [editing,setEditing]=useState<LoginUser|'new'|null>(null);
+ const [editing,setEditing]=useState<LoginUser|'new'|'password'|null>(null);
  const [notice,setNotice]=useState('');
- const open=(user:LoginUser|'new')=>{setNotice('');setEditing(user);};
+ const open=(user:LoginUser|'new'|'password')=>{setNotice('');setEditing(user);};
  return <section className="panel user-directory" aria-labelledby="users-title">
   <div className="users-row">
    <div><h2 id="users-title"><UsersRound size={20}/>Usuários</h2><p>Crie logins e escolha as funções que cada pessoa pode usar.</p></div>
@@ -22,7 +22,7 @@ export function UserManagement(){
    <li className="users-row">
     <span className="users-avatar"><ShieldCheck size={20}/></span>
     <div className="users-ident"><strong>{directory.data.master}</strong><span className="users-badge master">Master</span><small>Acesso total e gestão de usuários</small></div>
-    <span className="users-lock"><LockKeyhole size={14}/>Protegido</span>
+    <button type="button" className="users-button" onClick={()=>open('password')}><LockKeyhole size={15}/>Alterar senha</button>
    </li>
    {directory.data.users.map(user=><li className="users-row" key={user.id}>
     <span className="users-avatar"><UserRound size={19}/></span>
@@ -32,12 +32,77 @@ export function UserManagement(){
     <button className="users-button" aria-label={'Editar '+user.username} onClick={()=>open(user)}><Pencil size={14}/>Editar</button>
    </li>)}
   </ul>}
-  {editing&&<UserEditor user={editing==='new'?undefined:editing} close={saved=>{
+  {editing==='password'?<MasterPassword username={directory.data!.master} close={saved=>{
+   setEditing(null);
+   if(saved)setNotice('Senha do master alterada. As outras sessões do master foram encerradas.');
+  }}/>:editing&&<UserEditor user={editing==='new'?undefined:editing} close={saved=>{
    setEditing(null);
    if(saved)setNotice(editing==='new'?'Usuário criado.':'Usuário atualizado.');
    void directory.refetch();
   }}/>}
  </section>;
+}
+
+function MasterPassword({username,close}:{username:string;close:(saved:boolean)=>void}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{
+  const modal=dialog.current!;
+  modal.showModal();
+  return ()=>modal.close();
+ },[]);
+ async function save(event:FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(busy)return;
+  const form=new FormData(event.currentTarget);
+  const currentPassword=form.get('currentPassword'),newPassword=form.get('newPassword');
+  if(newPassword!==form.get('confirmation')){setError('As novas senhas não coincidem. Confira e tente novamente.');return;}
+  setBusy(true);setError('');
+  try{
+   await sendJson('/auth/master-password','PUT',{currentPassword,newPassword});
+   close(true);
+  }catch(e){
+   setError(e instanceof Error?e.message:'Não foi possível alterar a senha.');
+   setBusy(false);
+  }
+ }
+ return <dialog ref={dialog} className="users-dialog master-password" aria-labelledby="master-password-title"
+  onCancel={e=>{e.preventDefault();if(!busy)close(false);}}>
+  <form onSubmit={save} aria-busy={busy}>
+   <div className="users-row users-heading">
+    <h2 id="master-password-title"><LockKeyhole size={19}/>Alterar senha do master</h2>
+    <button type="button" className="users-icon" aria-label="Fechar" disabled={busy} onClick={()=>close(false)}><X size={19}/></button>
+   </div>
+   <div className="users-body">
+    <input type="hidden" name="username" value={username} autoComplete="username"/>
+    <div className="users-fields">
+     <PasswordField name="currentPassword" label="Senha atual" busy={busy}/>
+     <PasswordField name="newPassword" label="Nova senha" busy={busy}/>
+     <PasswordField name="confirmation" label="Confirmar nova senha" busy={busy}/>
+    </div>
+    <p>Você continuará conectado neste navegador. As outras sessões do master serão encerradas.</p>
+    {error&&<p role="alert">{error}</p>}
+   </div>
+   <div className="users-row users-actions">
+    <button type="button" className="users-button" disabled={busy} onClick={()=>close(false)}>Cancelar</button>
+    <button type="submit" className="users-button primary" disabled={busy}>{busy?'Salvando…':'Salvar senha'}</button>
+   </div>
+  </form>
+ </dialog>;
+}
+
+function PasswordField({name,label,busy}:{name:string;label:string;busy:boolean}){
+ const [show,setShow]=useState(false);
+ const id='master-'+name;
+ return <div>
+  <label htmlFor={id}>{label}</label>
+  <div className="users-password">
+   <input id={id} name={name} type={show?'text':'password'} autoComplete={name==='currentPassword'?'current-password':'new-password'}
+    autoCapitalize="none" spellCheck={false} required disabled={busy}/>
+   <button type="button" className="users-icon" aria-label={(show?'Ocultar':'Mostrar')+' campo '+label}
+    aria-pressed={show} aria-controls={id} onClick={()=>setShow(!show)}>{show?<EyeOff size={17}/>:<Eye size={17}/>}</button>
+  </div>
+ </div>;
 }
 
 function UserEditor({user,close}:{user?:LoginUser;close:(saved:boolean)=>void}){

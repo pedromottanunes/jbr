@@ -44,6 +44,7 @@ Backup consistente anterior à troca: `local-data/backups/before-atlas-2026-11-2
 | `ads_rows` | Séries e dimensões Google separadas por tipo, posição e geração |
 | `data_revisions` | Ponteiro da geração ativa, período, metadados, totais e cobertura |
 | `publication_staging` | Gerações em preparação e limpeza de publicações interrompidas |
+| `auth_master` | Hash da senha escolhida no CRM e data de alteração por versão das credenciais iniciais |
 | `auth_users` | Logins criados pelo master, hash da senha, funções, estado ativo e revisão |
 | `auth_sessions` | Digest do token de sessão, identificação do login, versão e expiração |
 | `settings` | Horários, vigência de sábado, SLA, retenção de conteúdo e revisão concorrente |

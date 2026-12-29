@@ -42,7 +42,7 @@ await localReplica(async ctx=>{
  }
  try{
   await request('','/users',401);
-  const admin=await login(master,secret);
+  let admin=await login(master,secret);
   const draft={username:'a',password:'1',permissions:['overview','aiSingle','budgets','google','meta'],active:true};
   assert.deepEqual((await request(admin,'/users',200)).json(),{master,users:[]});
   await request(admin,'/users',409,'POST',{...draft,username:'  TEST-ADMIN '});
@@ -102,11 +102,44 @@ await localReplica(async ctx=>{
   await request(c,'/attendance/config',200);
   await request(c,'/users',403);
   await request(c,edit,403,'PUT',change);
+  const passwordPath='/auth/master-password',newPassword='é',body={currentPassword:secret,newPassword};
+  const other=await login(master,secret);
+  await request('',passwordPath,401,'PUT',body);
+  await request(c,passwordPath,403,'PUT',body);
+  assert.equal((await app.inject({method:'PUT',url:'/api/v1'+passwordPath,headers:{cookie:admin},payload:body})).statusCode,403);
+  await request(admin,passwordPath,400,'PUT',{...body,newPassword:''});
+  await request(admin,passwordPath,400,'PUT',{...body,currentPassword:'wrong'});
+  assert.equal(await ctx.collection('auth_master').countDocuments(),0);
+  const updated=await request(admin,passwordPath,200,'PUT',body);
+  assert.deepEqual(updated.json(),{ok:true});
+  await request(admin,'/users',401);
+  await request(other,'/users',401);
+  await request(c,'/leads',200);
+  admin=String(updated.headers['set-cookie']).split(';')[0];
+  await request(admin,'/users',200);
+  const override=await ctx.collection('auth_master').findOne({});
+  assert(override&&await verifyPassword(newPassword,override.passwordHash));
+  assert.deepEqual(Object.keys(override).sort(),['_id','passwordHash','updatedAt']);
+  await login(master,secret,401);
+  const restarted=buildApp({mongo:ctx});
+  try{
+   const auth=await restarted.inject({method:'POST',url:'/api/v1/auth/login',headers:{origin},payload:{username:master,password:newPassword}});
+   assert.equal(auth.statusCode,200);
+   assert(!('passwordHash' in auth.json()));
+   const newLogin=String(auth.headers['set-cookie']).split(';')[0];
+   const next=await request(admin,passwordPath,200,'PUT',{currentPassword:newPassword,newPassword:'uma frase de teste'});
+   admin=String(next.headers['set-cookie']).split(';')[0];
+   assert.equal((await restarted.inject({url:'/api/v1/users',headers:{cookie:newLogin}})).statusCode,401);
+   await login(master,newPassword,401);
+   await login(master,'uma frase de teste');
+   assert.equal(await ctx.collection('auth_master').countDocuments(),1);
+   await request(c,'/leads',200);
+  }finally{await restarted.close();}
   await request(admin,edit,200,'PUT',{...change,revision:3,active:false});
   await request(c,'/leads',401);
   await login('a',' ',401);
   await request(admin,'/users',200);
   assert.equal(external,0);
-  console.log('OK • master, cadastro, sessões, painéis, permissões de leitura/escrita e escopos de IA verificados localmente.');
+  console.log('OK • senha master, reinício, cadastro, sessões, painéis, permissões de leitura/escrita e escopos de IA verificados localmente.');
  }finally{await app.close();}
 });

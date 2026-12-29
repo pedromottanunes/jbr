@@ -13,7 +13,7 @@ O CRM aceita o login master e logins individuais com permissões por função. A
 | Start Command | `npm start` |
 | Health Check Path | `/api/ready` |
 
-Execute `npm run render:prepare` localmente. O comando preserva `.env`, copia as credenciais necessárias para `.env.render` e cria um acesso em `local-data/render-login.txt` na primeira execução. Ambos os arquivos são privados e ignorados pelo Git. O hash da senha fica no ambiente do servidor; a senha está somente no arquivo privado de acesso. Uma nova execução preserva o login já configurado.
+Execute `npm run render:prepare` localmente. O comando preserva `.env`, copia as credenciais necessárias para `.env.render` e cria um acesso em `local-data/render-login.txt` na primeira execução. Ambos os arquivos são privados e ignorados pelo Git. O hash inicial fica no ambiente do servidor. Uma nova execução preserva o login já configurado. O arquivo privado contém somente o acesso inicial e não acompanha trocas de senha no CRM.
 
 Em **Environment → Add from .env**, importe o conteúdo completo de `.env.render`, substituindo os valores antigos das mesmas variáveis. Use **Save, rebuild, and deploy** após enviar o código atualizado. Não copie o `.env` local: ele aponta para loopback e desenvolvimento. Não é necessário definir `PORT`; o servidor usa a porta fornecida pelo Render.
 
@@ -97,7 +97,17 @@ Os resumos são publicados antes dos detalhes. Investimento, impressões, clique
 
 ## Usuários e permissões
 
-Em produção com `APP_MODE=mongo`, o login de `AUTH_USERNAME` e `AUTH_PASSWORD_HASH` permanece como master. Ele é o único que pode administrar logins. A implantação usa as variáveis existentes e o MongoDB cria a coleção `auth_users` no primeiro cadastro. Os modos locais sem autenticação não disponibilizam o cadastro.
+Em produção com `APP_MODE=mongo`, `AUTH_USERNAME` identifica o master e `AUTH_PASSWORD_HASH` define a senha inicial. Ele é o único que pode administrar logins. A implantação usa as variáveis existentes e o MongoDB cria a coleção `auth_users` no primeiro cadastro. Os modos locais sem autenticação não disponibilizam o cadastro.
+
+### Alterar a senha do master
+
+Em **Configurações → Usuários**, clique em **Alterar senha** na linha do master. Informe a senha atual, digite a nova senha duas vezes e clique em **Salvar senha**. A senha precisa estar preenchida. O navegador recebe uma sessão nova. As demais sessões do master são invalidadas e a equipe mantém o acesso.
+
+A troca grava o hash em `auth_master`, associado à versão das credenciais iniciais. O login usa exclusivamente o hash salvo quando ele existe. Reiniciar ou publicar novamente com as mesmas variáveis preserva a senha escolhida. Não é necessário editar o Render nem arquivos locais. O comando `npm run render:verify` solicita a senha atual sem exibi-la no terminal após a troca.
+
+Se perder a senha, o responsável pelo Render pode definir um novo `AUTH_PASSWORD_HASH` gerado com `hashPassword` e publicar o serviço. Essa alteração de ambiente invalida as sessões de todos os logins. Restaurar variáveis antigas volta a selecionar a credencial associada àquela versão. Mantenha a coleção `auth_master` nos backups. Uma versão do código anterior a esse recurso reconhece somente a senha do ambiente.
+
+### Logins da equipe
 
 1. Em **Configurações → Usuários → Novo usuário**, informe um login e uma senha. Ambos precisam estar preenchidos. Os novos logins aceitam um caractere, assim como as senhas. Os logins ignoram maiúsculas e espaços nas pontas. As senhas preservam os espaços.
 2. Marque as funções desejadas e clique em **Criar usuário**. A tela seleciona os pré-requisitos e remove funções dependentes quando uma permissão necessária é desmarcada. Todas as funções começam desmarcadas. Um login sem permissões pode entrar e sair, mas não consegue abrir as áreas.
@@ -105,6 +115,6 @@ Em produção com `APP_MODE=mongo`, o login de `AUTH_USERNAME` e `AUTH_PASSWORD_
 
 As permissões controlam funções para toda a base. Não há filtro por atendente. Relatórios podem incluir dados de contatos e casos individuais. A consulta de análises permite exportação e os relatórios por período incluem os casos daquele período. A permissão de gerar análises também permite interromper o processamento daquele tipo. Regras de orçamento já ativas continuam em execução mesmo que o login do autor seja desativado.
 
-A API verifica a sessão e as permissões a cada solicitação. Alterar as credenciais do master invalida todas as sessões. Os cookies usam HttpOnly, Secure e SameSite=Lax. O servidor armazena o digest do token com expiração de 12 horas e o hash das senhas com scrypt e salt individual. Mutações exigem a origem HTTPS configurada. Há limites de tentativas por login e por servidor.
+A API verifica a sessão e as permissões a cada solicitação. Os cookies usam HttpOnly, Secure e SameSite=Lax. O servidor armazena o digest do token com expiração de 12 horas e o hash das senhas com scrypt e salt individual. Mutações exigem a origem HTTPS configurada. Há limites de tentativas por login e por servidor.
 
 Use `npm run verify:users` com `mongod` no PATH ou `MONGOD_BINARY` definido para testar o fluxo em uma réplica local temporária. O teste bloqueia chamadas externas e usa credenciais fictícias.

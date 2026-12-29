@@ -15,7 +15,7 @@ function setup(){
   const row=rows.get(query._id);
   return row&&row.expiresAt>query.expiresAt.$gt?row:null;
  }};
- const ctx={collection:(name:string)=>name==='auth_sessions'?sessions:name==='schema_migrations'?{findOne:async()=>({version:2})}:{},db:{command:async()=>({ok:1})}} as unknown as MongoContext;
+ const ctx={collection:(name:string)=>name==='auth_sessions'?sessions:name==='auth_master'?{findOne:async()=>null}:name==='schema_migrations'?{findOne:async()=>({version:2})}:{},db:{command:async()=>({ok:1})}} as unknown as MongoContext;
  const app=buildApp({mongo:ctx});
  const login=()=>app.inject({method:'POST',url:'/api/v1/auth/login',headers:{origin},payload:{username:'admin',password}});
  return {app,login,rows,sessions};
